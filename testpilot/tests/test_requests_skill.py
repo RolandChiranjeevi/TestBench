@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -40,7 +41,7 @@ def test(n, title="logs in [chromium]", file="a.spec.ts"):
 def printed(data, code="200", action="list", rid=""):
     """What the helper prints for an answer (`data`, as JSON) with this HTTP code, and its exit status."""
     out = io.StringIO()
-    with contextlib.redirect_stdout(out):
+    with contextlib.redirect_stdout(out), mock.patch.object(request_call, "CONFIG", None):  # never a marker in a real .testpilot/
         status = request_call.show(json.dumps(data).encode(), code, action, rid)
     return status, out.getvalue()
 

@@ -27,6 +27,7 @@ import os
 import re
 import signal
 import sys
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -117,6 +118,41 @@ def claim_folder(q):
     """The folder this claim writes to: audits/request-<id>/<claimedAt as YYYYMMDD-HHMMSS>. TestBench makes the time, so a request number that starts again after a reset (or a second claim of the same request) never gives the same folder twice, and old files are never in the way. None if the time is not in the usual form."""
     m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z?", str(q.get("claimedAt") or ""))
     return f"audits/request-{q['id']}/{m[1]}{m[2]}{m[3]}-{m[4]}{m[5]}{m[6]}" if m else None
+
+
+MARK_MAX_AGE = 6 * 3600  # a marker older than this counts as left behind (testpilot/hooks/guard.py reads the same number)
+
+
+def mark(q, permission):
+    """P4: while a request is taken, `active.json` in the configuration folder tells the plugin's hook (testpilot/hooks/guard.py) to guard the session: which request, its kind,
+    the mode (`write` only when the request, the profile and the address all allow acting, as modes/write.md says; else `read`), the claim folder, the time, and the session that
+    ran `claim` (the hook notes it in `claiming.json` just before). Nothing without a configuration folder."""
+    if not CONFIG:
+        return
+    o, session = q.get("options") or {}, None
+    mode = ("write" if o.get("targetMode") == "full" and permission == "full" and o.get("production") is not True else "read") if q["kind"] == "discover" else q["kind"]
+    try:
+        c = json.load(open(os.path.join(CONFIG, "claiming.json")))
+        session = c["session"] if time.time() - float(c["at"]) < 300 and isinstance(c["session"], str) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    folder = claim_folder(q)
+    try:
+        os.remove(os.path.join(CONFIG, "active-lock2.json"))  # lock 2 starts again with each claim
+    except OSError:
+        pass
+    with open(os.path.join(CONFIG, "active.json"), "w") as f:
+        json.dump({"request": q["id"], "kind": q["kind"], "mode": mode, "folder": os.path.abspath(folder) if folder else None, "markedAt": time.time(), "session": session}, f)
+
+
+def unmark(rid):
+    """Takes the marker away when this request is released or completed (another request's marker stays)."""
+    path = os.path.join(CONFIG, "active.json") if CONFIG else None
+    try:
+        if path and str(json.load(open(path)).get("request")) == str(rid):
+            os.remove(path)
+    except (OSError, ValueError, AttributeError):
+        pass
 
 
 def read_send_file(path, rid, top):
@@ -299,7 +335,7 @@ def load_options_of(o):
     return out
 
 
-def show(data, code, action, rid, tag=None):
+def show(data, code, action, rid, tag=None, permission=None):
     """Prints the answer: the data of the requests as JSON strings, so that text in a note stays text, and nothing else from it. Returns the exit status."""
     try:
         r = json.loads(data)
@@ -336,6 +372,8 @@ def show(data, code, action, rid, tag=None):
     # list with a request number, and claim, also show the tests of the request
     detail = action == "claim" or (action == "list" and rid)
     for q in rows[:100]:
+        if action in ("release", "complete"):
+            unmark(q["id"])
         if action == "release":
             print(json.dumps({"id": q["id"], "status": q["status"], "release_note": clean(q["releaseNote"], 1000)}))
             continue
@@ -354,6 +392,8 @@ def show(data, code, action, rid, tag=None):
             **({"options": options_of(q.get("options"))} if q["kind"] == "discover" and q.get("options") is not None else {}),
             **({"loadOptions": load_options_of(q.get("loadOptions"))} if q["kind"] == "loadtest" and q.get("loadOptions") is not None else {}),
         }))
+        if action == "claim":
+            mark(q, permission)
         if detail and q["kind"] == "run":
             cases = q.get("cases") or []
             for c in cases[:100]:  # a test case is data written by a person: every text is cleaned and cut
@@ -588,6 +628,7 @@ def call(a, key):
             base, pid, var = g["baseUrl"].rstrip("/"), str(p["projectId"]), p.get("requestTokenEnvVar")
         except (OSError, ValueError, KeyError, AttributeError) as e:
             return fail(f"The TestPilot configuration could not be read ({type(e).__name__}): {os.path.join(CONFIG, 'testbench.json')} and the profile " + (f"projects/{key}.json" if key else "it names"))
+        permission = p.get("permissionMode")
         tag = {"project": key or g["activeProject"], "projectName": str(p.get("name") or "")[:80]}  # every row says which profile it came from, so a request is never taken with the wrong token
         if not var:
             return fail("requestTokenEnvVar is not set in the project profile", 3)
@@ -596,7 +637,7 @@ def call(a, key):
         if not base or not pid:
             return fail("There is no .testpilot/testbench.json here or in ~/.testpilot/, and TESTBENCH_URL and TESTBENCH_PROJECT_ID are not both set (in the environment or as their own lines of .env): the helper does not know which TestBench to call")
         print("profile: none; TESTBENCH_URL, TESTBENCH_PROJECT_ID and TESTBENCH_TOKEN stand in for it")
-        tag = {}
+        tag, permission = {}, None
     if not whole(pid) or not pid:
         return fail("projectId in the project profile must be a number")
     u = urlsplit(base)
@@ -648,7 +689,7 @@ def call(a, key):
         reason = f", {str(e.reason)[:200]}" if isinstance(e, urllib.error.URLError) else ""
         return fail(f"the call failed (network or timeout{reason}): not retried here")
     print(f"{a.action} HTTP {code}")
-    return show(data, str(code), a.action, a.rid, tag)
+    return show(data, str(code), a.action, a.rid, tag, permission)
 
 
 if __name__ == "__main__":
