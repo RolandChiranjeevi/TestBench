@@ -133,6 +133,17 @@ class OrchestratorTests(unittest.TestCase):
         self.assertIn("A check that was not chosen is not run, and the report says so (rule 12): `checks/scope.md` gives every check id a row", flat(self.ORCH))
 
 
+class MainFlowTests(unittest.TestCase):
+    """Körning 6b-6d (#27-#29): the agent made test cases only for problems, so registration never got one, also with a third of the budget left."""
+
+    def test_every_main_flow_gets_a_plan_item_also_when_nothing_was_wrong_in_both_modes(self):
+        read = flat((ROOT / ".claude/skills/testpilot-request-discover/modes/read.md").read_text())
+        self.assertIn("**One plan item for every main flow you saw** (signing up, logging in, searching, the cart and checkout, contacting, and the like), **also when nothing was wrong**", read)
+        self.assertIn("even if this mode could not send the form, and what sending does is then a coverage gap", read)
+        write = flat((ROOT / ".claude/skills/testpilot-request-discover/modes/write.md").read_text())
+        self.assertIn("**one plan item for every main flow you saw, also when nothing was wrong**, each with its test case", write)
+
+
 class ScopeTests(unittest.TestCase):
     """Step 5, S3: every run says what became of every check, also those not chosen and those a browser can never do."""
 

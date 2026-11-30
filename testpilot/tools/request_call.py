@@ -37,6 +37,9 @@ TOKEN = re.compile(r"tbrq_[A-Za-z0-9_-]{1,195}")  # a request token: its prefix 
 SEND_MAX = {"result": 5 * 1024 * 1024, "case-results": 256 * 1024, "findings": 2 * 1024 * 1024, "load-result": 1024 * 1024}  # the most TestBench takes: the report of a re-run, the results of a run request's test cases, and a file of findings
 FINDING_KINDS = ("test_case", "bug_report", "observation", "manual_test_suggestion", "plan_item", "coverage_gap")  # the list of server/agentfindings.ts (test_requests_skill.py checks it)
 KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,60}(:[a-z0-9][a-z0-9._-]{0,60}){1,2}")  # the same shape as KEY_RX in server/agentdedupe.ts
+# The done-note of a discover (modes/read.md and modes/write.md, step 6): only counts and these fixed words. Körning 6b-6d (#27-#29) each added words of their own.
+DISCOVER_NOTE = re.compile(r"Discover done: \d+ plan items?, \d+ coverage gaps?, \d+ test cases?, \d+ observations?, \d+ bug reports?, \d+ screenshots?(?: added)?\. "
+                           r"\d+ pages? looked at(?:, \d+ actions? taken)?(?:, \d+ spec files? on a local branch(?:, (?:pushed|not pushed))?)?\. \d+ seen again, \d+ possible duplicates?\.")
 PICTURE_LABELS = ("before", "bug")  # one picture taken before the step that fails, one when the bug shows (TestBench takes at most these two per bug report)
 PICTURE_MAX = 5 * 1024 * 1024  # the most TestBench takes for one picture
 FINDINGS_MAX = 50  # in one call: TestBench takes 300 findings a minute per token
@@ -607,6 +610,11 @@ def call(a, key):
     elif a.action in ("release", "complete"):
         note = "" if sys.stdin.isatty() else sys.stdin.read(20000)
         payload = {"note": note.strip()[:1000]}
+        if a.action == "complete" and payload["note"].startswith("Discover") and not DISCOVER_NOTE.fullmatch(payload["note"]):
+            return fail("refused, nothing sent: a discover note is only the counts and the fixed words, exactly as in step 6 of the mode file:\n"
+                        "  Discover done: N plan items, N coverage gaps, N test cases, N observations, N bug reports, N screenshots. N pages looked at"
+                        "[, N actions taken][, N spec files on a local branch[, pushed | not pushed]]. N seen again, N possible duplicates.\n"
+                        "Take out every other word and run complete again.")
         if a.action == "complete":
             if a.result_run:
                 payload["resultRunId"] = int(a.result_run)
