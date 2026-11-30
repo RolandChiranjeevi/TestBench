@@ -6,5 +6,18 @@
     "./.claude/skills/testpilot-requests",
     "./.claude/skills/testpilot-request-discover",
     "./.claude/skills/testpilot-request-loadtest"
-  ]
+  ],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Write|Edit|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/testpilot/hooks/guard.py\""
+          }
+        ]
+      }
+    ]
+  }
 }
