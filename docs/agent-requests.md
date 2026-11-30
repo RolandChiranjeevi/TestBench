@@ -264,7 +264,7 @@ A person who is an **admin** of the project asks an agent for a small, bounded l
 
 ### Running a load test without sitting by
 
-In the normal permission mode a load test asks you for each tool command: `plan`, `run` and `load-result`. To start one and come back to a result, allow them in advance. You still answer which request, whether the system is production or shared, and the one confirmation; after that the agent works alone until it is done, or stops for something that needs you.
+Without the plugin ([above](#the-testpilot-plugin-a-boundary-instead-of-permission-lists) for the load test too): in the normal permission mode a load test asks you for each tool command: `plan`, `run` and `load-result`. To start one and come back to a result, allow them in advance. You still answer which request, whether the system is production or shared, and the one confirmation; after that the agent works alone until it is done, or stops for something that needs you.
 
 Put this in `.claude/settings.local.json` in the agent's folder, and start a **new** session there (the file is read when a session starts):
 
@@ -376,9 +376,21 @@ the agent take it. The address and note are treated as data (`agent-rules.md`, r
 - If the work stops, the agent **offers to give the request back** and shows the note it would send. It asks in a message of its own and does nothing without a yes, so the request stays Taken (until a person cancels it) if the answer is no.
 - The request is marked done with a short note. For a discover that went through `testpilot-request-discover`, finishing the request and the note (counts only) are part of its one confirmation. For a re-run or a run, the user confirms the note first. After the **full audit** of a discover, the audit that `deliver` made is linked to the request.
 
+### The TestPilot plugin: a boundary instead of permission lists
+
+The repository is also a Claude Code plugin (`.claude-plugin/plugin.json`). Start Claude Code with it, in any folder: `claude --plugin-dir /path/to/TestBench`, and run `/testpilot:testpilot-requests`. The configuration is then `.testpilot/` of the folder you started in if it has a `testbench.json`, or else `~/.testpilot/` (with its own `.env` and `audits/`).
+
+The plugin brings three things, so the permission lists below are not needed with it:
+
+- **A hook that is the boundary while a request is taken** (`testpilot/hooks/guard.py`). `claim` writes a marker (`active.json` in the configuration folder) and `complete` or `release` removes it. Without a marker the hook decides nothing, so other work in a session with the plugin is not touched. With one, and only in the session that took the request, it **denies** `git`, `gh`, `cat`, `grep`, `head`, `tail`, `sed`, `find`, `ls`, inline python, reading `.env` and `.mcp.json`, the browser tools that run code, upload a file or drag, the tools that act in read mode, `filename` on any browser tool except a bug's two pictures, and in read mode a second typed value before the request list was read. It **allows without a prompt** the helpers' own commands, the browser tools the mode allows, and writing in the claim folder. Everything else asks as usual, and a deny in your own settings still wins. A marker older than six hours counts as left behind; one that cannot be read holds everything (delete it if no request is being worked on).
+- **Its own browser** (`testpilot/tools/browser.py`): Playwright MCP at a pinned version, with a profile of its own in `~/.testpilot/browser-profile`, where Chrome's password manager and leak check are off (their dialog stopped clicks on a demo site). The tools are named `mcp__plugin_testpilot_browser__browser_*`. If the folder has a `.mcp.json` with a Playwright server of its own, the skill uses that one instead, never both in one request.
+- **The tools by the plugin's path**, so the folder you start in needs no copy of `testpilot/tools/`.
+
+The lists below are for a session without the plugin.
+
 ### Running a discover without sitting by
 
-In the normal permission mode every browser call and every file write asks you, and a discover on a small site makes 15 to 30 browser calls (the skill's cap is 400 at normal depth). To start one and come back to
+Without the plugin ([above](#the-testpilot-plugin-a-boundary-instead-of-permission-lists) for the load test too): in the normal permission mode every browser call and every file write asks you, and a discover on a small site makes 15 to 30 browser calls (the skill's cap is 400 at normal depth). To start one and come back to
 a finished result, allow the tools the skill uses in advance. You still answer which request, whether the target is production, and the one confirmation; after that the agent works alone until it is
 done, or stops for something that needs you (a login, another address, a risk).
 

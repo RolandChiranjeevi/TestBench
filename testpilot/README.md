@@ -215,6 +215,8 @@ Set it up once:
 
 The agent calls `testpilot/tools/request_call.py` instead of reading `.env` or writing its own HTTP code: that script is the only thing that reads the token, and it sends it only to this project's request routes and never prints or stores it.
 
+**As a plugin, from any folder:** `claude --plugin-dir /path/to/TestBench`, then `/testpilot:testpilot-requests`. Put the configuration and `.env` in `~/.testpilot/` (or keep an agent folder with its own `.testpilot/`). The plugin's hook is the boundary while a request is taken, and it brings its own browser, so no permission lists are needed ([../docs/agent-requests.md](../docs/agent-requests.md), "The TestPilot plugin").
+
 Then run `/testpilot-requests`. It lists what is waiting, you choose **one**, and only then does the agent take it. What happens next:
 
 - **load test:** handed to `testpilot-request-loadtest`: **one** confirmation (the address, the paths, the users, the duration, the stop limits, what is handed in), after the production question, which stops on a yes. Only `testpilot/tools/loadtest.py` sends load: GET only, a local or private address, at most 50 users, 120 seconds and 10 paths, and the person's choices in the request are a ceiling. The result is handed in with `load-result` and read as a report in TestBench.
