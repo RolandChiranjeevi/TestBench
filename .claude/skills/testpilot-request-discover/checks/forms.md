@@ -25,7 +25,7 @@ Followed from `modes/read.md`, step 3, on every page with a form. Paths are rela
   `coverage.md` is `issue`, not `tried`.
   **Breadth first.** Give **every** field on **every** page with a form one value per class before you give any field its second value, and do the forms before the other sizes (a smaller
   size looks at layout, not at the rules of a field). Then, if the budget runs out, every field has been tried once and only extra values are missing.
-  **Count the browser calls as you go**, every call of a browser tool, and keep the count on the first line of `coverage.md` (`Browser calls: 212 of 400`). A row may give the limit as its
+  **Count the browser calls as you go**, every call of a browser tool, and keep the count on the first line of `coverage.md` (`Browser calls: 212 of 400`), updated after every page. **Count each call when you make it, never estimate.** If you lost count, write `Browser calls: about 300 of 400`: an estimate is never the limit, `precheck` says go on, and you carry on with what is left. A row may give the limit as its
   reason only with the count, `not tried · browser call limit: 400 of 400`, and only when the count has reached the limit: stopping before it is not a reason. The same goes for a row that got fewer values than the depth asks for:
   `Search · emoji · tried · values 1 · accepted; browser call limit: 400 of 400`. `precheck` then lists it as left, not as a gap, so it is handed in as left and nothing stops.
   **Keep count as you go, and check it before you hand anything in.** Write `coverage.md` in the folder of this claim: a line `## <the path of the page>` for each page with a form, then one row

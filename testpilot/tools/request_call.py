@@ -216,6 +216,12 @@ def read_findings(body):
         # TestBench takes `automation` as a text of at most 200 characters; three live runs sent an object and only learned it from a 400 after the first call
         if f["kind"] == "plan_item" and "automation" in f and not (isinstance(f["automation"], str) and len(f["automation"]) <= 200):
             return f'finding {i}: automation is a short text of at most 200 characters (for example "Yes, as a saved test"), not an object or a list'
+    # Facit 1e: a ready plan item handed in without its case left a main flow without a test case
+    cased = {f.get("planItemRef") for f in items if f["kind"] == "test_case"}
+    for f in items:
+        if f["kind"] == "plan_item" and f.get("readiness") == "ready" and "ref" in f and f["ref"] not in cased:
+            return (f'plan item {f["ref"]} is ready but has no test case with planItemRef "{f["ref"]}" in this file: add one, '
+                    "or make it needs-clarification and say why in a coverage gap")
     return items
 
 
@@ -425,7 +431,9 @@ def precheck(rid, path, read=False, values=0, checks=None):
     if not path or os.path.islink(path) or not os.path.isfile(real) or not real.startswith(root + os.sep) or not real.endswith(".md") or not 0 < os.path.getsize(real) <= 400000:
         return fail("the file must be a .md file inside audits/request-" + rid + "/")
     pages, page, scope, in_scope = {}, None, {}, False
-    for line in open(real, encoding="utf-8", errors="replace").read().splitlines():
+    text = open(real, encoding="utf-8", errors="replace").read()
+    estimated = re.search(r"^Browser calls:\s*about\b", text, re.M | re.I)  # Facit 1e: an estimate of 400 was 337 in the log
+    for line in text.splitlines():
         if line.startswith("## "):
             in_scope = line[3:].strip() == "Scope"  # the scope rows (checks/scope.md), not a page
             page = None if in_scope else line[3:].strip().removeprefix("Coverage:").strip()
@@ -454,7 +462,7 @@ def precheck(rid, path, read=False, values=0, checks=None):
             if read and "all" in classes:  # "Password · all · not tried · a password field": one row for a field that is never typed in
                 classes = list(READ_FIELD_CLASSES)
             why = " ".join(r[3:])
-            at_limit = (m := re.search(r"limit: (\d+) of (\d+)", why)) and int(m.group(1)) >= int(m.group(2))
+            at_limit = not estimated and (m := re.search(r"limit: (\d+) of (\d+)", why)) and int(m.group(1)) >= int(m.group(2))
             if read and status != "not tried":
                 n = re.search(r"values? (\d+)", proof)
                 if not n:
@@ -469,7 +477,9 @@ def precheck(rid, path, read=False, values=0, checks=None):
                 status = "not tried"
             if read and status == "not tried" and re.search(r"\blimit\b|budget", why, re.I):  # körning 8: "limit of 300 reached" after 222 calls
                 m = re.search(r"limit: (\d+) of (\d+)", why)
-                if not m:
+                if estimated:
+                    gaps.append(f"GAP {p} | {r[0][:50]} | {r[1][:30]}: the count of browser calls is an estimate (\"about\"), and an estimate is not the limit: go on")
+                elif not m:
                     gaps.append(f"GAP {p} | {r[0][:50]} | {r[1][:30]}: gives the browser call limit as the reason but not the count (\"browser call limit: 400 of 400\")")
                 elif int(m.group(1)) < int(m.group(2)):
                     gaps.append(f"GAP {p} | {r[0][:50]} | {r[1][:30]}: {m.group(1)} of {m.group(2)} browser calls is not the limit: go on")
@@ -497,6 +507,9 @@ def precheck(rid, path, read=False, values=0, checks=None):
             gaps.append("GAP Scope: no `## Scope` section with a row per check id (checks/scope.md)")
         else:
             gaps += scope_gaps(scope, table, checks, read)
+            if estimated:
+                gaps += [f"GAP Scope | {cid}: the count of browser calls is an estimate (\"about\"), and an estimate is not the limit: go on"
+                         for cid, (status, why) in scope.items() if status == "not run" and re.search(r"\blimit\b|budget", why, re.I)]
         for cid, (status, why) in scope.items():
             if status in ("not run", "blocked"):
                 left.append(f"LEFT Scope | {cid} | {status} | {why[:90]}")
