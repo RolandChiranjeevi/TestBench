@@ -1474,6 +1474,18 @@ class PluginTests(unittest.TestCase):
         for p in m["skills"]:
             self.assertTrue((ROOT / p / "SKILL.md").is_file(), p)
 
+    def test_the_plugin_brings_its_own_pinned_browser_and_its_hook(self):
+        m = json.loads(self.MANIFEST.read_text())
+        args = m["mcpServers"]["browser"]["args"]
+        self.assertEqual(args[-1], "${CLAUDE_PLUGIN_ROOT}/testpilot/tools/browser.py")
+        self.assertTrue((ROOT / "testpilot/tools/browser.py").is_file())
+        self.assertRegex((ROOT / "testpilot/tools/browser.py").read_text(), r'PLAYWRIGHT_MCP = "@playwright/mcp@\d+\.\d+\.\d+"', "a pinned version, never @latest")
+        hook = m["hooks"]["PreToolUse"][0]
+        self.assertIn("mcp__.*", hook["matcher"])
+        self.assertIn("${CLAUDE_PLUGIN_ROOT}/testpilot/hooks/guard.py", hook["hooks"][0]["command"])
+        out = subprocess.run([sys.executable, "-I", str(ROOT / "testpilot/tools/browser.py"), "--test"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.stdout.strip(), "ok", out.stderr)
+
     def test_the_entry_skill_tells_where_the_tools_are(self):
         text = (ROOT / ".claude/skills/testpilot-requests/SKILL.md").read_text()
         self.assertIn("run `python3 -I ${CLAUDE_PLUGIN_ROOT}/testpilot/tools/<tool>.py` with the rest of the command unchanged", text)

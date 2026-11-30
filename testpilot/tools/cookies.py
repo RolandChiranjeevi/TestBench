@@ -5,7 +5,7 @@
 
 The browser tools cannot show cookies: Playwright leaves `Set-Cookie` out of the response headers it gives (run 6, 2026-11-29). So this reads the
 browser's own cookie store instead, which also holds the cookies a script sets. It finds the store from `--user-data-dir` in the Playwright server of
-`.mcp.json` in this folder, copies it (the browser holds it open) and reads only the columns below. `value` and `encrypted_value` are never read.
+`.mcp.json` in this folder, or else the TestPilot plugin's own browser profile (~/.testpilot/browser-profile), copies it (the browser holds it open) and reads only the columns below. `value` and `encrypted_value` are never read.
 
 Only cookies whose domain is the confirmed host, or a parent of it, that were set or updated at or after the claim time (the folder's name, UTC).
 Chromium writes the store to disk some seconds after a page sets a cookie, so run this at the end of exploring, not right after a page.
@@ -27,7 +27,8 @@ from urllib.parse import urlsplit
 CHROME_EPOCH = datetime(1601, 1, 1, tzinfo=timezone.utc)
 SAMESITE = {-1: "unspecified", 0: "None", 1: "Lax", 2: "Strict"}
 STORES = (os.path.join("Default", "Network", "Cookies"), os.path.join("Default", "Cookies"))  # newer Chromium first
-FOLDER = re.compile(r"audits/request-\d+/(\d{8}-\d{6})/?")
+FOLDER = re.compile(r"(?:/[^\n]*/)?audits/request-\d+/(\d{8}-\d{6})/?")  # relative in an agent folder, absolute from ~/.testpilot/ (P5)
+PLUGIN_PROFILE = os.path.join(os.path.expanduser("~"), ".testpilot", "browser-profile")  # the plugin's own browser (testpilot/tools/browser.py, PROFILE)
 
 
 class Blocked(Exception):
@@ -89,12 +90,18 @@ def main(argv=None):
     a = ap.parse_args(argv)
     host = (urlsplit(a.url).hostname or "").lower()
     m = FOLDER.fullmatch(a.folder.replace(os.sep, "/"))
-    if not host or not m:
+    if not host or not m or ".." in a.folder.replace(os.sep, "/").split("/"):
         print("give --url as the confirmed address and --folder as audits/request-N/YYYYMMDD-HHMMSS", file=sys.stderr)
         return 1
     since = datetime.strptime(m.group(1), "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
     try:
-        prof = os.path.expanduser(profile_dir(a.mcp))
+        try:
+            prof = os.path.expanduser(profile_dir(a.mcp))
+        except Blocked as e:
+            folder_has_its_own = os.path.exists(a.mcp) and "no Playwright server" not in str(e)
+            if folder_has_its_own or not os.path.isdir(PLUGIN_PROFILE):
+                raise  # an .mcp.json with its own Playwright (isolated or broken) says which browser was used
+            prof = PLUGIN_PROFILE  # no Playwright of the folder: the TestPilot plugin's browser
         store = next((os.path.join(prof, s) for s in STORES if os.path.isfile(os.path.join(prof, s))), None)
         if not store:
             raise Blocked("no cookie store in the browser profile (not Chromium, or no page opened yet)")

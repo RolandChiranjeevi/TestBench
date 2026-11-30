@@ -47,6 +47,8 @@ class CookieStore(unittest.TestCase):
         con.executemany("INSERT INTO cookies VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
         con.commit()
         con.close()
+        self.prof = prof
+        cookies.PLUGIN_PROFILE = str(base / "no-plugin-profile")  # never the real ~/.testpilot
         self.mcp = base / ".mcp.json"
         self.mcp.write_text(json.dumps({"mcpServers": {"playwright": {"command": "npx", "args": ["@playwright/mcp@latest", "--user-data-dir", str(prof)]}}}))
 
@@ -84,6 +86,22 @@ class CookieStore(unittest.TestCase):
     def test_wrong_arguments(self):
         self.assertEqual(self.run_tool(folder="audits/../etc")[0], 1)
         self.assertEqual(self.run_tool(url="not an address")[0], 1)
+
+    def test_without_a_playwright_of_the_folder_the_plugin_profile_is_read(self):
+        # P5: claude started outside an agent folder has no .mcp.json; the plugin's browser keeps its profile in ~/.testpilot/browser-profile
+        missing = Path(self.tmp.name) / "missing.json"
+        self.assertEqual(self.run_tool(mcp=missing)[0], 2, "no plugin profile either: blocked")
+        cookies.PLUGIN_PROFILE = str(self.prof)
+        code, out = self.run_tool(mcp=missing)
+        self.assertEqual(code, 0)
+        self.assertIn("_ga · domain shop.example.test", out)
+        isolated = Path(self.tmp.name) / "isolated.json"
+        isolated.write_text(json.dumps({"mcpServers": {"playwright": {"command": "npx", "args": ["@playwright/mcp@latest", "--isolated"]}}}))
+        self.assertEqual(self.run_tool(mcp=isolated)[0], 2, "the folder's own isolated Playwright was the browser used: never another store")
+
+    def test_an_absolute_claim_folder_is_taken_and_dots_are_not(self):
+        self.assertEqual(self.run_tool(folder="/Users/x/.testpilot/audits/request-7/20261129-180000")[0], 0)
+        self.assertEqual(self.run_tool(folder="/Users/x/../audits/request-7/20261129-180000")[0], 1)
 
     def test_store_is_not_changed(self):
         store = Path(self.tmp.name) / "profile" / "Default" / "Cookies"
