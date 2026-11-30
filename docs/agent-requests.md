@@ -414,6 +414,9 @@ Put this in `.claude/settings.local.json` in the agent's folder, and start a **n
       "Bash(mkdir -p audits/request-*)"
     ],
     "deny": [
+      "Bash(python3 -c:*)",
+      "Bash(python3 -I -c:*)",
+      "Bash(python3 -I -:*)",
       "mcp__playwright__browser_click",
       "mcp__playwright__browser_fill_form",
       "mcp__playwright__browser_select_option",
@@ -529,6 +532,9 @@ To let it run while you are away, use this list **instead of** the one above (it
       "Bash(mkdir -p audits/request-*)"
     ],
     "deny": [
+      "Bash(python3 -c:*)",
+      "Bash(python3 -I -c:*)",
+      "Bash(python3 -I -:*)",
       "mcp__playwright__browser_evaluate",
       "mcp__playwright__browser_run_code_unsafe",
       "mcp__playwright__browser_file_upload",

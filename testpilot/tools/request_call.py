@@ -450,17 +450,20 @@ def precheck(rid, path, read=False, values=0, checks=None):
             classes, status, proof = [c for c in re.split(r"[\s,/+]+", r[1]) if c] or [""], r[2], r[3] if len(r) > 3 else ""  # a row may name several classes at once ("empty/wrong-kind")
             if read and "all" in classes:  # "Password · all · not tried · a password field": one row for a field that is never typed in
                 classes = list(READ_FIELD_CLASSES)
+            why = " ".join(r[3:])
+            at_limit = (m := re.search(r"limit: (\d+) of (\d+)", why)) and int(m.group(1)) >= int(m.group(2))
             if read and status != "not tried":
                 n = re.search(r"values? (\d+)", proof)
                 if not n:
                     gaps.append(f"GAP {p} | {r[0][:50]} | {r[1][:30]}: says {status} but not how many values were tried (\"values 2\"), so it counts as not tried")
                     status = "not tried"
-                elif int(n.group(1)) < values and "lock 2" not in " ".join(r[3:]):  # a field that sent data on its first value gets no more (lock 2)
+                elif int(n.group(1)) < values and at_limit:  # körning 6b: the budget ran out between a field's values; still left, not hidden
+                    left.append(f"LEFT {p} | {r[0][:50]} | {r[1][:30]} | {n.group(1)} of {values} values, {why[:80]}")
+                elif int(n.group(1)) < values and "lock 2" not in why:  # a field that sent data on its first value gets no more (lock 2)
                     gaps.append(f"GAP {p} | {r[0][:50]} | {r[1][:30]}: {n.group(1)} value(s), and this depth asks for {values}")
             elif not read and status != "not tried" and not (re.search(r"actions? \d", proof) or "no action (read:" in proof):
                 gaps.append(f"GAP {p} | {r[0][:50]} | {r[1][:30]}: says {status} but names no action numbers, so it counts as not tried")
                 status = "not tried"
-            why = " ".join(r[3:])
             if read and status == "not tried" and re.search(r"\blimit\b|budget", why, re.I):  # körning 8: "limit of 300 reached" after 222 calls
                 m = re.search(r"limit: (\d+) of (\d+)", why)
                 if not m:

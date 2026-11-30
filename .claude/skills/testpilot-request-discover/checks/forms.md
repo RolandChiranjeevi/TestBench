@@ -26,13 +26,15 @@ Followed from `modes/read.md`, step 3, on every page with a form. Paths are rela
   **Breadth first.** Give **every** field on **every** page with a form one value per class before you give any field its second value, and do the forms before the other sizes (a smaller
   size looks at layout, not at the rules of a field). Then, if the budget runs out, every field has been tried once and only extra values are missing.
   **Count the browser calls as you go**, every call of a browser tool, and keep the count on the first line of `coverage.md` (`Browser calls: 212 of 400`). A row may give the limit as its
-  reason only with the count, `not tried · browser call limit: 400 of 400`, and only when the count has reached the limit: stopping before it is not a reason.
+  reason only with the count, `not tried · browser call limit: 400 of 400`, and only when the count has reached the limit: stopping before it is not a reason. The same goes for a row that got fewer values than the depth asks for:
+  `Search · emoji · tried · values 1 · accepted; browser call limit: 400 of 400`. `precheck` then lists it as left, not as a gap, so it is handed in as left and nothing stops.
   **Keep count as you go, and check it before you hand anything in.** Write `coverage.md` in the folder of this claim: a line `## <the path of the page>` for each page with a form, then one row
   per field and class, `<field> · <class> · tried | issue | not tried · values <n> · <what the page did>` (for example `Phone · emoji · issue · values 2 · accepted in a phone number`). A field you
   never type in gets one row with the class `all` and its reason (`Upload · all · not tried · a file field`; `Phone · too-long · not tried · lock 2: the field sent data`). Before step 5, run
   `python3 -I testpilot/tools/request_call.py precheck <request number> --coverage <folder>/coverage.md --read --values <the depth's values per class> --checks <the request's checks joined by commas, or none>` (1, 2 or 3 values; the checks as in `checks/scope.md`). It prints a `GAP` for every field that
   lacks a class or has too few values: do those (or write the row with a hard reason: a file field, a field that sent data (lock 2), a page that left by itself), run it again, and hand in
-  only when it prints no `GAP`. "No time" or "skipped" is not a reason.
+  only when it prints no `GAP`. "No time" or "skipped" is not a reason. **Never read the helper's code to learn what it checks**: run it, and each `GAP` line says what is
+  missing and how to fix it.
   You cannot see the messages a form only shows when it is sent, so `Not checked` says so (rule 12). The field's own rules (`maxlength`, `pattern`) are in the page's HTML (`checks/page-html.md`): name them
   in the finding when you read them. A field you did not try goes in a coverage
   gap, with the reason.

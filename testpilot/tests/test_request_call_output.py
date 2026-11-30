@@ -564,6 +564,18 @@ class PrecheckOfTheReadOnlyDiscover(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertTrue(any("Phone | empty: 1 value(s), and this depth asks for 2" in l for l in lines), lines)
 
+    def test_fewer_values_are_left_not_a_gap_when_the_limit_was_reached_and_a_gap_before_it(self):
+        # körning 6b (#27): the budget ran out between the first and second value of the search fields, and precheck made the agent stop and ask
+        half = lambda why: READ_ROWS.replace(f"emoji {DOT} issue {DOT} values 2 {DOT} emoji accepted in a name", f"emoji {DOT} issue {DOT} values 1 {DOT} {why}")
+        status, lines = self.check(half("emoji accepted in a name; browser call limit: 400 of 400"))
+        self.assertEqual(status, 0, lines)
+        self.assertTrue(any(l.startswith("LEFT /contact.html | Name | emoji | 1 of 2 values") for l in lines), lines)
+        status, lines = self.check(half("emoji accepted in a name; browser call limit: 212 of 400"))
+        self.assertEqual(status, 1)
+        self.assertTrue(any("Name | emoji: 1 value(s), and this depth asks for 2" in l for l in lines), lines)
+        status, lines = self.check(half("emoji accepted in a name"))
+        self.assertEqual(status, 1)
+
     def test_the_limit_is_a_reason_only_with_a_count_that_reached_it(self):
         # körning 8: "browser call limit of 300 reached" after 222 calls
         extra = rows("## /contact.html", "Message | all | not tried | browser call limit of 300 reached")
