@@ -13,6 +13,8 @@ Input:
 
 Paths in this file are relative to this file. The contract is `../../references/audit-contract.md`.
 
+**The tools.** This skill comes with the TestPilot plugin, whose folder is `${CLAUDE_PLUGIN_ROOT}`. Wherever this file, or a file it hands over to or reads, says `python3 -I testpilot/tools/<tool>.py`, run `python3 -I ${CLAUDE_PLUGIN_ROOT}/testpilot/tools/<tool>.py` with the rest of the command unchanged: the folder you are in has no `testpilot/`. (If that folder is not a real path but starts with a `$`, the skill was started from the TestBench repo itself, without the plugin: then `testpilot/tools/<tool>.py` is right as written.)
+
 Before starting, read:
 - `../testpilot/SKILL.md`
 - `../../references/agent-rules.md` (especially rules 3, 4, 5, 6 and 11)
