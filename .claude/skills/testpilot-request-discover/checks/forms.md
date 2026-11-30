@@ -17,8 +17,9 @@ Followed from `modes/read.md`, step 3, on every page with a form. Paths are rela
   4. Only made-up values: never a real person's data, never a real password, never the password or a key the page itself shows (it is a secret: rule 5), never anything from `.env`. In a
      password field type made-up values to see the rules the page shows (a minimum length, a strength meter, that the characters are hidden); in a card field a made-up test number such as
      `4111 1111 1111 1111`, never a real card. Neither is ever sent: a real login belongs to the discover that acts on the target.
-  What the page does with each value (a message, a field that refuses the character, nothing at all) goes in an observation or, when it is clearly wrong and repeats (rule 13), a bug report.
-  **No feedback is a finding.** A value that should be refused (an emoji in a name, a phone number or an e-mail, letters in a phone number, a value far too long, an e-mail without `@`) that the
+  What the page does with each value (a message, a field that refuses the character, nothing at all) goes in an observation or, when it is clearly wrong and repeats (rule 13), a bug report. That is read mode, where nothing is sent. **In write mode `modes/write.md`, step 3, decides**: a
+  value no field should take (`<`, `>`, an emoji, a line break in a postal code, a phone number, a quantity or a name) is a bug, never a `Form:` observation.
+  **No feedback is a finding** (read mode). A value that should be refused (an emoji in a name, a phone number or an e-mail, letters in a phone number, a value far too long, an e-mail without `@`) that the
   field takes **with no feedback at all** (no message, no character refused, no mark on the field) is an **observation**: one per field, naming every class that went through (fields with the same
   lack on one page may be one observation), title starting `Form:` (for example `Form: Phone takes emoji and letters with no message`), severity `low`, or `medium` for a login, a payment or
   contact details. It says that it was seen while typing and that what happens when the form is sent was not checked (rule 12), which is why it is an observation and not a bug. Its row in

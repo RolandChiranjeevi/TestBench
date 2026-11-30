@@ -354,6 +354,11 @@ class ActingRulesTests(unittest.TestCase):
         self.assertIn("and it is then a bug that says so, never an observation.", step3)
         self.assertIn("**Repeat at once:** when a step gives a wrong result, your next action is the same step again with the same values (rule 13), before anything else", step3)
         self.assertIn("a layout fault is a bug only when content is cut off, covered or cannot be reached at that size.", step3)
+        # sauce-1h (#34): the write agent reads forms.md too, and its "Form:" observation won over step 3
+        forms = flat((DISCOVER / "checks" / "forms.md").read_text())
+        self.assertIn("**In write mode `modes/write.md`, step 3, decides**: a value no field should take", forms)
+        self.assertIn("is a bug, never a `Form:` observation.", forms)
+        self.assertIn("**No feedback is a finding** (read mode).", forms)
         visual = flat((DISCOVER / "checks" / "visual.md").read_text())
         self.assertIn("**Never a bug report**, in either mode, unless content is cut off, covered or cannot be reached at that size", visual)
         self.assertIn("- **Alignment.** An icon or a label off centre in its button", visual)
