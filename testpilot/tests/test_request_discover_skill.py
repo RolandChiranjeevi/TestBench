@@ -150,6 +150,12 @@ class MainFlowTests(unittest.TestCase):
         self.assertIn("`needs-clarification` is only for a flow whose page you never saw", read)
         self.assertIn("**A `ready` plan item always has its test case in the same file**", read)
 
+    def test_a_network_read_never_goes_to_a_file(self):
+        # Facit 1f (#31): the start page's HTML was saved with `filename` to html-home.txt
+        read = flat((ROOT / ".claude/skills/testpilot-request-discover/modes/read.md").read_text())
+        # and #28 saved the login page's snapshot, with the key in it
+        self.assertIn("and **only** these (**never** with `filename`, except for the two pictures of a bug: a snapshot or a page saved to a file keeps what the page shows, secrets too):", read)
+
     def test_the_call_count_is_counted_never_estimated(self):
         forms = flat((DISCOVER / "checks" / "forms.md").read_text())
         self.assertIn("**Count each call when you make it, never estimate.**", forms)

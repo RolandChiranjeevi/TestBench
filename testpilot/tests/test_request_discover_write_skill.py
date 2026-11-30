@@ -733,6 +733,7 @@ class PassiveApiAndSecurityInTheWritingDiscoverTests(unittest.TestCase):
 
     def test_the_header_tool_is_allowed_only_for_the_response_headers(self):
         self.assertIn("`browser_network_request` (**only** with `part: \"response-headers\"`, or `part: \"response-body\"` for the page's own HTML before the login, as `checks/page-html.md` allows)", flat(TEXT))
+        self.assertIn("and **only** these (**never** with `filename`, except for the two pictures of a bug", flat(TEXT))
 
 
 if __name__ == "__main__":

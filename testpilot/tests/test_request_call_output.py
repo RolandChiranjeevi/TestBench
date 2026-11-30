@@ -645,6 +645,11 @@ class PrecheckOfTheScope(unittest.TestCase):
         lines = self.check(scope_rows(override={"visual.layout": ("not chosen", "the request did not")}))[1]
         self.assertTrue(any(l.startswith("GAP Scope | visual.layout: says not chosen, but this mode can do it and the request chose visual") for l in lines), lines)
 
+    def test_page_content_has_its_own_id_apart_from_page_coverage(self):
+        # Facit 1b-1f: four content faults had only core.pages, which is coverage, so it said done
+        self.assertIn("core.content", request_call.scope_table())
+        self.assertIn("GAP Scope | core.content: no row (every id of checks/scope.md gets one)", self.check(scope_rows(drop=("core.content",)))[1])
+
     def test_a_scope_row_cannot_rest_on_an_estimated_count(self):
         row = {"visual.layout": ("not run", "browser call limit: 400 of 400")}
         self.assertEqual(self.check("Browser calls: 400 of 400\n\n" + scope_rows(override=row))[0], 0)
