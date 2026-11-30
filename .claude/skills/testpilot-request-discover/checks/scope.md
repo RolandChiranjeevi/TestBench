@@ -9,7 +9,8 @@ left out because it is obvious.
   `<id> · <status> · <what you looked at, or why not>`, for example `security.headers · issue · 6 pages read; no Content-Security-Policy on any (observation "Security: no CSP")` or
   `a11y.headings · not chosen · the request did not choose accessibility`.
 - **The status** is exactly one of these words:
-  - `done`: looked at, and nothing was wrong. Say what you looked at (which pages, how many).
+  - `done`: looked at, and nothing was wrong. Say what you looked at (which pages, how many). Only if the way you looked **can** show the fault: an empty result from a source that
+    cannot hold it (cookies in the response headers, for one) is `blocked`, never `done`.
   - `issue`: looked at, and something is wrong. Name the finding or findings.
   - `not run`: this mode could do it and the request chose it, but it was not done. Only a **hard** reason: a limit with its count (`browser call limit: 400 of 400`), a login wall, a stop of step 3. "No time", "skipped" or "not needed" is not a reason.
   - `blocked`: you tried, and it could not finish (a page that did not load, a tool that failed). Say what happened. A result you could not read is `blocked`, never `done`.
@@ -62,7 +63,7 @@ left out because it is obvious.
 | api.bodies | api | no | no | what an answer contains, its shape and its error messages (bodies are never read) |
 | security.headers | security | yes | yes | the protective response headers of each page |
 | security.csp-unsafe | security | yes | yes | `'unsafe-inline'` or `'unsafe-eval'` in the `Content-Security-Policy` |
-| security.cookies | security | yes | yes | the name and flags of every cookie set, never its value |
+| security.cookies | security | yes | yes | the name and flags of every cookie set, never its value (from the cookie helper, not the headers) |
 | security.mixed-content | security | yes | yes | an `http:` resource on an `https:` page |
 | security.password-autocomplete | security | yes | yes | a password field without `autocomplete` |
 | security.third-party-scripts | security | yes | yes | scripts from other hosts |
@@ -79,7 +80,7 @@ left out because it is obvious.
 | security.active | security | no | no | requests that try injection or another user's data |
 | privacy.banner | privacy | yes | yes | a consent banner, a reject as easy as accept, a policy link |
 | privacy.before-consent | privacy | yes | yes | tracking calls before any choice |
-| privacy.cookies-before | privacy | yes | yes | analytics or ad cookies set before any choice (from the headers; script cookies are not seen) |
+| privacy.cookies-before | privacy | yes | yes | analytics or ad cookies set before any choice (from the cookie helper, which also sees script cookies) |
 | privacy.pii-in-urls | privacy | yes | yes | personal data in the address of a page or a tracking call |
 | privacy.after-choice | privacy | no | no | what the site does after reject or accept |
 | limits.email | limits | never | never | the e-mail the site sends (there is no inbox) |

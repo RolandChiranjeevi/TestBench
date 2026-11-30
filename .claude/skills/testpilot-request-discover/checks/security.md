@@ -5,10 +5,14 @@ Followed from step 3 of the mode file when the request chose `security` (in both
 - **Reading headers** (this file, `checks/api.md` and `checks/privacy.md`). After a page has loaded, read the list of requests (`browser_network_requests`). For the **main document** of the page
   you may read its **response headers** with `browser_network_request` and `part: "response-headers"`, at most once per page. **Never** `part: "request-headers"` (it holds cookies and tokens),
   **never** `part: "response-body"` except the page's own HTML as `checks/page-html.md` allows, **never** the call without a `part`, and never a `filename`: a permission rule cannot hold you to
-  this, so the text must. The reads count as browser calls.
+  this, so the text must. The reads count as browser calls. These headers **never** show `Set-Cookie`: Playwright leaves cookies out, so an empty list there says nothing about cookies.
+- **Reading cookies** (this file and `checks/privacy.md`). Once, at the end of exploring (the browser writes its cookie store to disk some seconds after a page sets a cookie), run
+  `python3 -I testpilot/tools/cookies.py --url <the confirmed address> --folder <the folder of this claim>`. It reads the browser's own cookie store and prints, for the confirmed host and
+  since the claim, each cookie's **name and flags** (`Secure`, `HttpOnly`, `SameSite`) and when it was set, **never its value**; it also sees the cookies a script sets. It is not a browser call.
+  If it prints `blocked: <reason>`, the cookie rows of the scope are `blocked` with that reason, never `done`.
 - **The `security` check, passively.** Only if the request chose `security`. From what the browser already shows on the pages you visit, and send **nothing** of your own: whether these response
   headers are present (`Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, and `X-Frame-Options` or `frame-ancestors`), a
-  `Content-Security-Policy` with `'unsafe-inline'` or `'unsafe-eval'` in `script-src`, the **name and flags** (`Secure`, `HttpOnly`, `SameSite`) of a cookie that is set and **never its value**, an
+  `Content-Security-Policy` with `'unsafe-inline'` or `'unsafe-eval'` in `script-src`, the **name and flags** of every cookie set (from "Reading cookies", **never its value**: a cookie without `HttpOnly` or `Secure`, or with SameSite `unspecified` or `None` without `Secure`, is an observation), an
   `http:` resource on an `https:` page, a password field with no `autocomplete`, scripts from other hosts, and a header that names the server's software and version (`Server: nginx/1.18.0`,
   `X-Powered-By`).
 - **From the page's HTML** (`checks/page-html.md`): a script from another host without `integrity` (subresource integrity); a payment key that is live (`pk_live_`) on an address that is not
