@@ -18,7 +18,7 @@ Followed from step 3 of the mode file when the request chose `security` (in both
 - **From the page's HTML** (`checks/page-html.md`): a script from another host without `integrity` (subresource integrity); a payment key that is live (`pk_live_`) on an address that is not
   production; a card number field on the site's own page instead of in the payment provider's frame; and a token, a session id or an e-mail address in the address of a link or a form.
 - **Probes with a purpose.** These are the only addresses of your own you open, each **once**, on the confirmed origin, with `browser_navigate`, and you say in the coverage row what each was for.
-  At most 6 in a run.
+  At most 6 in a run. **Once means once:** to look at a probe again, read its snapshot or the list of requests again, never open the address again.
   - **An error page.** `/testpilot-does-not-exist` (a page that cannot exist): does the answer leak a stack trace, a file path, `node_modules`, a database error or the framework's name and
     version? And is it a friendly page, not a bare error?
   - **Pages that should be closed.** `/admin` and `/debug`, while not logged in: a page that opens without a login is a finding.

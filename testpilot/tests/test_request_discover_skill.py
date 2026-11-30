@@ -50,7 +50,7 @@ class NewChecksTests(unittest.TestCase):
 
     def test_the_security_probes_are_few_named_and_never_open_a_file_with_secrets(self):
         t = check("security.md")
-        for must in ("**Probes with a purpose.**", "each **once**, on the confirmed origin", "At most 6 in a run.", "`/testpilot-does-not-exist`", "`/admin` and `/debug`, while not logged in",
+        for must in ("**Probes with a purpose.**", "each **once**, on the confirmed origin", "At most 6 in a run.", "**Once means once:**", "`/testpilot-does-not-exist`", "`/admin` and `/debug`, while not logged in",
                      "`/.git/HEAD`", "Read nothing else under `/.git/`", "Never open `/.env`, a backup or a configuration file", "**Only on an address that is not production**",
                      "On production, the two last are `not run · production address` in the scope.", "do not go on from `example.com`", "never as a confirmed vulnerability"):
             with self.subTest(must=must):
@@ -175,6 +175,9 @@ class ScopeTests(unittest.TestCase):
         self.assertIn("title `Scope: <the host of the address>`, key `scope:<host>`", self.SCOPE)
         self.assertRegex("scope:127.0.0.1-4310", r"^[a-z0-9][a-z0-9._-]{0,60}(:[a-z0-9][a-z0-9._-]{0,60}){1,2}$", "the example key passes TestBench's key rule (server/agentdedupe.ts)")
         self.assertIn("`scope:<host>`", (ROOT / ".claude" / "references" / "finding-keys.md").read_text())
+        # körning 6b (#27): scope.md said `description`, TestBench refused the observation, and the agent had to send it again
+        self.assertIn("`evidence` is every row as you wrote it (an observation has no `description`", self.SCOPE)
+        self.assertNotIn("`description` is every row", self.SCOPE)
 
     def test_rule_12_names_the_scope_and_what_a_browser_cannot_do(self):
         rule = flat(RULES)
@@ -559,6 +562,20 @@ class PermissionsDocTests(unittest.TestCase):
             self.assertNotRegex(r, r"python3 -c|python3 -[ :)]|\(\*\)|\(\*\*\)", r)
         self.assertIn("Read(./.env)", deny)
         self.assertIn("Read(./.mcp.json)", deny)
+
+    def test_inline_python_is_denied_in_every_discover_block_and_no_deny_rule_shadows_an_allowed_helper(self):
+        # körning 6 and 6b: the agent ran inline python twice to read the precheck code, and the person said yes once out of impatience
+        import json
+        for block in re.findall(r"```json\n(.*?)\n```", self.DOCS, re.S):
+            perms = json.loads(block).get("permissions", {}) if block.lstrip().startswith("{") else {}
+            if not any("browser_navigate" in r for r in perms.get("allow", [])):
+                continue
+            deny = [m.group(1) for r in perms["deny"] if (m := re.fullmatch(r"Bash\((.*):\*\)", r))]
+            for rule in ("python3 -c", "python3 -I -c", "python3 -I -"):
+                self.assertIn(rule, deny)
+            for r in perms["allow"]:
+                if (m := re.fullmatch(r"Bash\((.*?):?\*?\)", r)):
+                    self.assertFalse([d for d in deny if m.group(1).startswith(d)], f"a deny rule would block the allowed `{m.group(1)}`")
 
     def test_git_and_gh_are_denied_and_nothing_allows_them(self):
         allow, deny, _ = self.parts()
