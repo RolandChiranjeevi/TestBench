@@ -636,6 +636,24 @@ class AutomationFieldTests(unittest.TestCase):
         self.assertIsInstance(request_call.read_findings(json.dumps({"findings": [{"kind": "plan_item", "title": "t"}]})), list)
 
 
+class ReadyPlanItemHasItsCaseTests(unittest.TestCase):
+    """Facit 1e: a main flow got a plan item but no test case. A `ready` plan item with a `ref` must have a test case naming it in the same file, or nothing is sent."""
+
+    def doc(self, readiness, case=True):
+        items = [{"kind": "plan_item", "ref": "reg", "title": "Registering", "readiness": readiness}]
+        return json.dumps({"findings": items + ([{"kind": "test_case", "planItemRef": "reg", "title": "Register form shows its rules"}] if case else [])})
+
+    def test_a_ready_plan_item_without_its_case_is_refused(self):
+        reason = request_call.read_findings(self.doc("ready", case=False))
+        self.assertIsInstance(reason, str)
+        self.assertIn('plan item reg is ready but has no test case with planItemRef "reg"', reason)
+
+    def test_with_its_case_or_not_ready_or_without_a_ref_it_passes(self):
+        self.assertIsInstance(request_call.read_findings(self.doc("ready")), list)
+        self.assertIsInstance(request_call.read_findings(self.doc("needs-clarification", case=False)), list)
+        self.assertIsInstance(request_call.read_findings(json.dumps({"findings": [{"kind": "plan_item", "title": "t", "readiness": "ready"}]})), list)
+
+
 class FindingsActionTests(unittest.TestCase):
     """`findings`: a file of findings, sent one at a time to the findings route, with the helper's own `ref` and `planItemRef` to link a case to a plan item of the same file."""
 

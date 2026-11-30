@@ -12,7 +12,7 @@ left out because it is obvious.
   - `done`: looked at, and nothing was wrong. Say what you looked at (which pages, how many). Only if the way you looked **can** show the fault: an empty result from a source that
     cannot hold it (cookies in the response headers, for one) is `blocked`, never `done`.
   - `issue`: looked at, and something is wrong. Name the finding or findings.
-  - `not run`: this mode could do it and the request chose it, but it was not done. Only a **hard** reason: a limit with its count (`browser call limit: 400 of 400`), a login wall, a stop of step 3. "No time", "skipped" or "not needed" is not a reason.
+  - `not run`: this mode could do it and the request chose it, but it was not done. Only a **hard** reason: a limit with its exact count (`browser call limit: 400 of 400`, never an estimate), a login wall, a stop of step 3. "No time", "skipped" or "not needed" is not a reason.
   - `blocked`: you tried, and it could not finish (a page that did not load, a tool that failed). Say what happened. A result you could not read is `blocked`, never `done`.
   - `not chosen`: the request did not choose its check (the `check` column; `core` and `limits` are always chosen).
   - `not in this mode`: the table says `no` for this mode.

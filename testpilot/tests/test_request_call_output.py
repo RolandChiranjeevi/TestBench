@@ -587,6 +587,17 @@ class PrecheckOfTheReadOnlyDiscover(unittest.TestCase):
         status, lines = self.check(READ_ROWS + rows("## /contact.html", "Message | all | not tried | browser call limit: 400 of 400"))
         self.assertEqual(status, 0, lines)
 
+    def test_an_estimated_count_is_never_the_limit(self):
+        # Facit 1e (#30): "400 of 400" by estimate, 337 browser calls in the log
+        about = "Browser calls: about 400 of 400\n\n"
+        status, lines = self.check(about + READ_ROWS + rows("## /contact.html", "Message | all | not tried | browser call limit: 400 of 400"))
+        self.assertEqual(status, 1)
+        self.assertTrue(any("Message | all: the count of browser calls is an estimate" in l for l in lines), lines)
+        half = READ_ROWS.replace(f"emoji {DOT} issue {DOT} values 2 {DOT} emoji accepted in a name", f"emoji {DOT} issue {DOT} values 1 {DOT} accepted; browser call limit: 400 of 400")
+        status, lines = self.check(about + half)
+        self.assertTrue(any("Name | emoji: 1 value(s), and this depth asks for 2" in l for l in lines), lines)
+        self.assertEqual(self.check("Browser calls: 400 of 400\n\n" + half)[0], 0, "an exact count still makes it left")
+
 
 def scope_rows(read=True, chosen=("visual",), override=None, drop=(), extra=()):
     """A `## Scope` section that fits checks/scope.md for this mode and these checks, with rows changed, left out or added."""
@@ -633,6 +644,12 @@ class PrecheckOfTheScope(unittest.TestCase):
                 self.assertIn(f"GAP Scope | {cid}: says {status}, but it is {want} here", lines)
         lines = self.check(scope_rows(override={"visual.layout": ("not chosen", "the request did not")}))[1]
         self.assertTrue(any(l.startswith("GAP Scope | visual.layout: says not chosen, but this mode can do it and the request chose visual") for l in lines), lines)
+
+    def test_a_scope_row_cannot_rest_on_an_estimated_count(self):
+        row = {"visual.layout": ("not run", "browser call limit: 400 of 400")}
+        self.assertEqual(self.check("Browser calls: 400 of 400\n\n" + scope_rows(override=row))[0], 0)
+        lines = self.check("Browser calls: about 400 of 400\n\n" + scope_rows(override=row))[1]
+        self.assertTrue(any(l.startswith("GAP Scope | visual.layout: the count of browser calls is an estimate") for l in lines), lines)
 
     def test_the_mode_decides_and_none_means_nothing_was_chosen(self):
         self.assertEqual(self.check(scope_rows(read=False), read=False)[0], 0, "write mode: forms.sent is done there")

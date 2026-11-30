@@ -143,6 +143,18 @@ class MainFlowTests(unittest.TestCase):
         write = flat((ROOT / ".claude/skills/testpilot-request-discover/modes/write.md").read_text())
         self.assertIn("**one plan item for every main flow you saw, also when nothing was wrong**, each with its test case", write)
 
+    def test_a_form_you_saw_is_ready_and_a_ready_plan_item_has_its_case(self):
+        # Facit 1e (#30): registration was made needs-clarification, so it got no case
+        read = flat((ROOT / ".claude/skills/testpilot-request-discover/modes/read.md").read_text())
+        self.assertIn("A form you saw is `ready`", read)
+        self.assertIn("`needs-clarification` is only for a flow whose page you never saw", read)
+        self.assertIn("**A `ready` plan item always has its test case in the same file**", read)
+
+    def test_the_call_count_is_counted_never_estimated(self):
+        forms = flat((DISCOVER / "checks" / "forms.md").read_text())
+        self.assertIn("**Count each call when you make it, never estimate.**", forms)
+        self.assertIn("an estimate is never the limit", forms)
+
 
 class ScopeTests(unittest.TestCase):
     """Step 5, S3: every run says what became of every check, also those not chosen and those a browser can never do."""
