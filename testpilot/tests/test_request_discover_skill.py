@@ -903,7 +903,7 @@ class FieldCoverageTests(unittest.TestCase):
     def test_no_feedback_on_a_value_that_should_be_refused_is_an_observation(self):
         # plan step 4b, the user's note during körning 6
         b = self.bullet()
-        for must in ("**No feedback is a finding.**", "**with no feedback at all** (no message, no character refused, no mark on the field) is an **observation**", "one per field, naming every class that went through",
+        for must in ("**No feedback is a finding** (read mode).", "**with no feedback at all** (no message, no character refused, no mark on the field) is an **observation**", "one per field, naming every class that went through",
                      "`Form: Phone takes emoji and letters with no message`", "severity `low`, or `medium` for a login, a payment or contact details",
                      "what happens when the form is sent was not checked (rule 12)", "Its row in `coverage.md` is `issue`, not `tried`."):
             with self.subTest(must=must):
