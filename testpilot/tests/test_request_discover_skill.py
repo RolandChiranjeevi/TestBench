@@ -59,7 +59,7 @@ class NewChecksTests(unittest.TestCase):
     def test_privacy_looks_before_any_choice_matches_hosts_and_never_writes_a_value(self):
         t = check("privacy.md")
         for must in ("before anything is pressed", "Match the host, not a word in the address.", "the **names** of the cookies set before any choice, never their values",
-                     "Write the parameter's **name**, never its value.", "in read mode it is `not in this mode`", "never establishes that the site meets the law", "Cookies a script sets are not seen this way"):
+                     "Write the parameter's **name**, never its value.", "in read mode it is `not in this mode`", "never establishes that the site meets the law", "From the cookie helper"):
             with self.subTest(must=must):
                 self.assertIn(must, t)
 
@@ -540,7 +540,8 @@ class PermissionsDocTests(unittest.TestCase):
         spec_actions = {m.group(1) for r in bash if (m := re.fullmatch(r"python3 -I testpilot/tools/spec_git\.py ([a-z-]+):\*", r))}
         self.assertEqual(spec_actions, set(spec_git.ACTIONS), "exactly the actions of the spec tool that the skills run: check, write and (git mode pr only) push")
         known = {f"python3 -I testpilot/tools/request_call.py {a}:*" for a in actions} | {f"python3 -I testpilot/tools/spec_git.py {a}:*" for a in spec_actions}
-        self.assertEqual(sorted(set(bash) - known), ["mkdir -p audits/request-*"], "no other shell command is allowed")
+        self.assertEqual(sorted(set(bash) - known), ["mkdir -p audits/request-*", "python3 -I testpilot/tools/cookies.py:*"], "no other shell command is allowed")
+        self.assertIn("python3 -I testpilot/tools/cookies.py --url", TEXT, "the skill runs the cookie helper, so the list allows it")
         for ran in set(re.findall(r"request_call\.py ([a-z-]+)", TEXT)):
             self.assertIn(ran, actions, f"the skill runs `{ran}`, so the list must allow it (or the run stops at a prompt)")
         for ran in set(re.findall(r"spec_git\.py ([a-z-]+)", TEXT)):

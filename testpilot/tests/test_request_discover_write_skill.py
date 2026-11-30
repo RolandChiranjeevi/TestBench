@@ -590,7 +590,7 @@ class PermissionsBlockTests(unittest.TestCase):
         spec_actions = {m.group(1) for r in bash if (m := re.fullmatch(r"python3 -I testpilot/tools/spec_git\.py ([a-z-]+):\*", r))}
         self.assertEqual(spec_actions, set(spec_git.ACTIONS), "exactly the actions of the spec tool that the skills run: check, write and (git mode pr only) push")
         known = {f"python3 -I testpilot/tools/request_call.py {a}:*" for a in actions} | {f"python3 -I testpilot/tools/spec_git.py {a}:*" for a in spec_actions}
-        self.assertEqual(sorted(set(bash) - known), ["mkdir -p audits/request-*"])
+        self.assertEqual(sorted(set(bash) - known), ["mkdir -p audits/request-*", "python3 -I testpilot/tools/cookies.py:*"])
         for ran in set(re.findall(r"request_call\.py ([a-z-]+)", TEXT)):
             self.assertIn(ran, actions, f"the skill runs `{ran}`, so the list must allow it")
         for ran in set(re.findall(r"spec_git\.py ([a-z-]+)", TEXT)):
