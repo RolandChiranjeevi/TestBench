@@ -187,9 +187,11 @@ Use the available Playwright MCP browser tools, and **only** these (**never** wi
   far back (1900-01-01) and one far ahead (2999-12-31) and an impossible one (31 February). **A date picker** (a calendar that you choose from) is not tested beyond what you can do with one click or two: it often
   has rules of its own (a range that must not be in the past, days that are blocked), so write **one observation** of severity `info` for each kind of picker you meet, saying where it is and that its rules
   need a person. **Every flow is also tried with nothing in it:** press through to the end with an empty cart, an empty list or no selection (for example, check out with an empty cart and
-  press Finish); a page that lets an empty order through is a bug. **What does a field expect?** Decide it from what you can see: its label, its role (a `spinbutton` is a number field), the test id that the
+  press Finish); a page that lets an empty order through is a bug. **Repeat at once:** when a step gives a wrong result, your next action is the same step again with the same values (rule 13), before anything
+  else: a session that ends on its own takes the chance with it. **What does a field expect?** Decide it from what you can see: its label, its role (a `spinbutton` is a number field), the test id that the
   browser tool prints after you act on it (`data-test="postalCode"`), the text around it and ordinary sense (a quantity, a phone number and an age are digits; an e-mail has `@`; a postal code is digits in some
-  countries and has letters in others). **Write in the bug report what you assumed and why**, and that a person decides the exact rule. You cannot read the HTML attributes of a field (`type`, `pattern`, `maxlength`),
+  countries and has letters in others). **No assumption is needed for** `<`, `>`, an emoji or a line break: they belong in no postal code, phone number, quantity or name in any country, so one
+  of them accepted is a bug. Only a borderline value (letters in a postal code, a hyphen or an apostrophe in a name) rests on what you assumed, and it is then a bug that says so, never an observation. **Write in the bug report what you assumed and why**, and that a person decides the exact rule. You cannot read the HTML attributes of a field (`type`, `pattern`, `maxlength`),
   so never write that a field "has no maxlength": write what it accepted ("250 letters were accepted"). After each action check that what the page shows agrees (a badge, a button, a list and a total), and not only that something appeared. **Amounts:** build at least
   **five different carts**: the dearest item together with each of the others, and one cart with every item. Read every amount as exact text with its decimals and compare it with the sum of the prices.
   A rounding error shows only for some combinations, so one cart that is right proves nothing. An amount with more decimals than a price has is a bug, even if only one cart shows it. A coverage gap is
@@ -222,7 +224,8 @@ Use the available Playwright MCP browser tools, and **only** these (**never** wi
   A bug report is for what the site itself does wrong.
 - **Clumsy is not broken.** A control that is awkward but lets the person carry on is an **observation** about how it feels to use, with severity `info` or `low`, and never a bug report: a menu that stays open
   until it is closed, a field that keeps what was typed, a button that is hard to find. Ask: **can the person go on** with a control that is in plain view (Close, Back, Cancel)? Then it is an observation. A bug
-  report is for what **stops** the person, **gives a wrong result** or **accepts what it should refuse** (a flow that cannot be finished, a wrong amount, letters in a postal code).
+  report is for what **stops** the person, **gives a wrong result** or **accepts what it should refuse** (a flow that cannot be finished, a wrong amount, letters in a postal code). The same goes for
+  **layout**: something too narrow, an odd gap or an icon off centre is an observation (`low`); a layout fault is a bug only when content is cut off, covered or cannot be reached at that size.
 - **Secrets.** If a page shows a password, a token or another secret in clear text, mask the value as `[redacted]` in everything you write. Anything but a demo account is reported as its own
   observation of severity `high` (rule 5): where it was seen and what kind of secret. A demo account that a site publishes on purpose is **not reported** unless the request chose the
   `security` check (`checks`): that review belongs to the security part, and an observation of it that nobody asked for only adds to the list.

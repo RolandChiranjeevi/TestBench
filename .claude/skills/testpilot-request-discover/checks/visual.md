@@ -8,4 +8,6 @@ Followed from step 3 of the mode file when the request chose `visual` (in both m
 - **Images without a size.** In the page's HTML (`checks/page-html.md`), images with no `width` and `height` (or no aspect ratio): the page jumps while they load.
 - **Where browsers differ.** A date field (`input type=date`), a `<dialog>`, a "copy" button and smooth scrolling behave differently in Firefox and Safari. Note each one you see in one
   `info` observation per kind, saying it was seen in Chromium only.
-- Each deviation is an **observation** (title starting `Visual:`, severity `info` to `medium`, naming the pages and sizes); one per problem, not one per page.
+- **Alignment.** An icon or a label off centre in its button, and controls in one row that do not line up.
+- Each deviation is an **observation** (title starting `Visual:`, severity `info` to `medium`, naming the pages and sizes); one per problem, not one per page. **Never a bug report**, in either mode,
+  unless content is cut off, covered or cannot be reached at that size: the person cannot go on. A footer too narrow or an odd gap lets them go on.
