@@ -664,3 +664,38 @@ class PrecheckOfTheScope(unittest.TestCase):
             status, out, _ = run_main(["precheck", "12", f"--coverage={COVERAGE}", "--read", "--values=2"])
         self.assertEqual(status, 0, out)
         self.assertNotIn("Scope", out)
+
+
+class DiscoverNoteTests(unittest.TestCase):
+    """Körning 6b-6d (#27-#29): every run added words of its own to the done-note. `complete` now refuses a discover note that is not the template, before anything is sent."""
+
+    SKILL = ROOT / ".claude" / "skills" / "testpilot-request-discover" / "modes"
+
+    def complete(self, note):
+        calls = []
+        def send(*a, **k):
+            calls.append(a)
+            return 200, json.dumps({"id": 12, "status": "done", "resultNote": note, "resultRunId": None, "finishedAt": "x"}).encode()
+        with agent_folder(), mock.patch.object(sys, "stdin", io.StringIO(note)):
+            status, out, _ = run_main(["complete", "12"], send=send)
+        return status, out, calls
+
+    def test_the_skills_own_example_notes_are_sent(self):
+        for mode in ("read.md", "write.md"):
+            note = re.search(r"NOTE_END'\n(Discover done:.*)\nNOTE_END", (self.SKILL / mode).read_text()).group(1)
+            with self.subTest(mode=mode):
+                status, out, calls = self.complete(note)
+                self.assertEqual((status, len(calls)), (0, 1), out)
+
+    def test_the_notes_of_runs_27_to_29_are_refused_and_nothing_is_sent(self):
+        for note in ("Discover done, read-only, against the test address (no environment given): 8 plan items, 12 coverage gaps, 12 test cases, 55 observations, 3 bug reports, 0 screenshots added. 7 pages looked at. 66 seen again, 0 possible duplicates.",
+                     "Discover done: 11 plan items, 10 coverage gaps, 11 test cases, 60 observations, 3 bug reports, 0 screenshots added. 8 pages looked at. 69 seen again, 0 possible duplicates. Environment: local test address, not production.",
+                     "Discover done (read-only): 7 plan items, 8 coverage gaps, 11 test cases, 54 observations, 3 bug reports, 0 screenshots added. 8 pages looked at, 242 browser calls, no spec files. 64 seen again, 0 possible duplicates."):
+            with self.subTest(note=note[:40]):
+                status, out, calls = self.complete(note)
+                self.assertEqual((status, calls), (1, []))
+                self.assertTrue(out.startswith("refused, nothing sent"), out)
+
+    def test_a_note_of_another_kind_is_not_checked(self):
+        status, out, calls = self.complete("Load test done: verdict fail (stopped: error rate), 1770 requests, 100 % errors, p95 1 ms, 25 users for 11 s.")
+        self.assertEqual((status, len(calls)), (0, 1), out)
