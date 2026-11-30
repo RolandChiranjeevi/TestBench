@@ -133,7 +133,7 @@ yes, ask nothing more unless a stop condition in step 3 comes up. If the answer 
 
 ## 3. Explore, read-only
 
-Use the available Playwright MCP browser tools, and **only** these: `browser_navigate`, `browser_snapshot`, `browser_resize`, `browser_console_messages`,
+Use the available Playwright MCP browser tools, and **only** these (**never** with `filename`, except for the two pictures of a bug: a snapshot or a page saved to a file keeps what the page shows, secrets too): `browser_navigate`, `browser_snapshot`, `browser_resize`, `browser_console_messages`,
 `browser_network_requests`, `browser_network_request` (**only** with `part: "response-headers"`, or `part: "response-body"` for the page's own HTML as `checks/page-html.md` allows, see "The `api` and `security` checks, passively"), `browser_find` (**only** with `text` or `regex`, to find an element in the page snapshot: **never** with `filename`) and `browser_take_screenshot` (to look at a page, and the two pictures of every bug report, see "Screenshots of a bug" below; a picture is handed in to TestBench only that way). To check form fields ("Form fields" below), and for nothing else: `browser_type` (**never** with `submit: true`, one field at a time), and `browser_handle_dialog` (**only** to answer a
 "leave this page?" dialog with leave). **Never** `browser_click`, `browser_fill_form` (it fills several fields at once, so you cannot see which one sent data),
 `browser_select_option`, `browser_press_key`, `browser_drag`, `browser_hover`, `browser_file_upload`, `browser_evaluate` or `browser_run_code_unsafe`, or any other tool

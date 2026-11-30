@@ -27,7 +27,8 @@ left out because it is obvious.
 
 | id | check | read | write | what it is |
 |---|---|---|---|---|
-| core.pages | core | yes | yes | the pages on the same origin, up to the depth's number |
+| core.pages | core | yes | yes | the pages on the same origin, up to the depth's number (what they say: `core.content`) |
+| core.content | core | yes | yes | what a page says that should not be there: a password, a key or a token in plain text, text aimed at an AI assistant, links that leave the site (listed, never followed) |
 | core.sizes | core | yes | yes | each confirmed screen size |
 | core.console | core | yes | yes | errors in the console of every page |
 | core.console-warnings | core | yes | yes | console warnings that point at a real fault |
