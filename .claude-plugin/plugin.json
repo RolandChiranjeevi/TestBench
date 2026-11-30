@@ -1,0 +1,10 @@
+{
+  "name": "testpilot",
+  "version": "0.1.0",
+  "description": "TestPilot: work on the requests people make in TestBench (discover, re-run, run cases, load test) from any folder. The agent proposes, people decide.",
+  "skills": [
+    "./.claude/skills/testpilot-requests",
+    "./.claude/skills/testpilot-request-discover",
+    "./.claude/skills/testpilot-request-loadtest"
+  ]
+}

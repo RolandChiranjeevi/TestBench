@@ -1459,3 +1459,31 @@ class SeveralProjects(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PluginTests(unittest.TestCase):
+    """P3 (plan 10b): the repo is the TestPilot plugin, so claude can start anywhere. Only `testpilot-requests` is started as a skill and gets ${CLAUDE_PLUGIN_ROOT} replaced;
+    the files it hands over to are read by path, so the one tool line there covers them all."""
+
+    MANIFEST = ROOT / ".claude-plugin" / "plugin.json"
+
+    def test_the_manifest_names_the_plugin_and_skills_that_exist(self):
+        m = json.loads(self.MANIFEST.read_text())
+        self.assertEqual(m["name"], "testpilot")
+        self.assertEqual({Path(p).name for p in m["skills"]}, {"testpilot-requests", "testpilot-request-discover", "testpilot-request-loadtest"})
+        for p in m["skills"]:
+            self.assertTrue((ROOT / p / "SKILL.md").is_file(), p)
+
+    def test_the_entry_skill_tells_where_the_tools_are(self):
+        text = (ROOT / ".claude/skills/testpilot-requests/SKILL.md").read_text()
+        self.assertIn("run `python3 -I ${CLAUDE_PLUGIN_ROOT}/testpilot/tools/<tool>.py` with the rest of the command unchanged", text)
+        self.assertNotIn("${CLAUDE_PLUGIN_ROOT}", text.replace("whose folder is `${CLAUDE_PLUGIN_ROOT}`", "").replace("run `python3 -I ${CLAUDE_PLUGIN_ROOT}/testpilot", ""),
+                         "only those two places: a third would be replaced too and read wrong")
+
+    def test_every_tool_the_texts_name_exists_under_the_plugin_root(self):
+        files = [p for d in ("testpilot-requests", "testpilot-request-discover", "testpilot-request-loadtest") for p in (ROOT / ".claude/skills" / d).rglob("*.md")]
+        files += list((ROOT / ".claude/references").glob("*.md"))
+        named = {m for f in files for m in re.findall(r"testpilot/tools/[a-z_]+\.py", f.read_text())}
+        self.assertTrue(named)
+        for tool in named:
+            self.assertTrue((ROOT / tool).is_file(), tool)
