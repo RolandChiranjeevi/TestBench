@@ -347,6 +347,17 @@ class ActingRulesTests(unittest.TestCase):
         self.assertIn("**Write in the bug report what you assumed and why**, and that a person decides the exact rule.", step3)
         self.assertIn("You cannot read the HTML attributes of a field (`type`, `pattern`, `maxlength`), so never write that a field \"has no maxlength\": write what it accepted (\"250 letters were accepted\").", step3)
 
+    def test_sauce_1g_symbols_need_no_assumption_a_wrong_result_is_repeated_at_once_and_layout_that_stops_nothing_is_an_observation(self):
+        # sauce-1g (#33): symbols in a postal code went in as an observation, an empty order was seen once and never repeated, a narrow footer was a bug report
+        step3 = self.step3()
+        self.assertIn("**No assumption is needed for** `<`, `>`, an emoji or a line break: they belong in no postal code, phone number, quantity or name in any country, so one of them accepted is a bug.", step3)
+        self.assertIn("and it is then a bug that says so, never an observation.", step3)
+        self.assertIn("**Repeat at once:** when a step gives a wrong result, your next action is the same step again with the same values (rule 13), before anything else", step3)
+        self.assertIn("a layout fault is a bug only when content is cut off, covered or cannot be reached at that size.", step3)
+        visual = flat((DISCOVER / "checks" / "visual.md").read_text())
+        self.assertIn("**Never a bug report**, in either mode, unless content is cut off, covered or cannot be reached at that size", visual)
+        self.assertIn("- **Alignment.** An icon or a label off centre in its button", visual)
+
     def test_something_clumsy_that_lets_the_person_go_on_is_an_observation_and_never_a_bug_report(self):
         step3 = self.step3()
         self.assertIn("- **Clumsy is not broken.** A control that is awkward but lets the person carry on is an **observation** about how it feels to use, with severity `info` or `low`, and never a bug report", step3)
