@@ -387,12 +387,12 @@ UI/UX.
 - Kontrast/layout körs opt-in vid visuell ändring.
 
 ### Lokal app (desktop)
-Separat fas, inte en del av D.
-- Gör om TestBench till en lokal skrivbordsapp.
-- Behåll webb-tekniken (samma React-gränssnitt och Fastify-server). Paketera med Electron eller Tauri; valet är öppet.
-- Data lagras lokalt och ingen hosting krävs.
-- Databasen är redan SQLite (`better-sqlite3`) i en lokal fil (`TESTBENCH_DATA`). För appen gäller att lägga filen i användarens datamapp, med backup och migrering.
-- Bygg installatör för macOS och Windows.
+**Status: parkerad, bara om det behövs** (beslutat 2026-12-01).
+- Appen är bara för användaren själv, på macOS. Ingen installatör för andra och ingen Windows-version.
+- En app ger inget som webbläsaren inte redan ger här: sidorna ritas av samma Chromium, och ett eget fönster med Dock-ikon får man med Chromes "Installera sida som app". UI-rundan väntar därför inte längre på appen.
+- Det som störde i live-körningarna (en gammal `dist/`, en glömd `start.sh`, agentens gamla webbläsare kvar) löses utan app: kitets `update.sh` hämtar main, bygger och startar om, och `check-run.py` räknar bara förfrågans egen tid i demologgen.
+- Tas upp igen om något av detta behövs, eftersom en webbsida inte kan göra det: att starta agenten i Terminal från TestBench, att öppna datamappen i Finder, eller en riktig notis när en förfrågan är klar. Då som ett tunt Electron-skal som startar servern från den egna checkouten (inget paketerat, ad-hoc-signerat).
+- Daglig backup finns redan i servern (`server/autobackup.ts`, `TESTBENCH_BACKUP_DIR`), så den behöver ingen app.
 
 ## Säkerhet och AI
 
