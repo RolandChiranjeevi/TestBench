@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bot, Copy, Plus } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, Copy, Plus } from "lucide-react";
 import { needsText } from "../access";
 import { auditPath, byQueue, deliveredSummary, PROGRESS_TITLE, progressLabel } from "../agentruns";
 import { api, timeAgo, type AgentRequest, type RunDetail } from "../api";
 import { addressIsLocal, DEFAULT_LOAD, LOAD_DURATIONS, LOAD_ERROR_RATES, LOAD_P95S, LOAD_RAMPS, LOAD_VUS, loadProblem, loadSummary, parsePaths, type LoadOptions } from "../loadOptions";
-import { CHECKS, PRODUCTION_CHECKS, DEFAULT_OPTIONS, DELIVERABLES, DEPTHS, GIT_MODES, optionsProblem, optionsSummary, START_COMMAND, START_SKILL, TARGET_MODES, toggled, VIEWPORTS, withProduction, withTargetMode, type RequestOptions } from "../requestOptions";
+import { CHECKS, PRODUCTION_CHECKS, DEFAULT_OPTIONS, DELIVERABLES, DEPTHS, forRequest, GIT_MODES, moreSummary, optionsProblem, optionsSummary, START_COMMAND, START_SKILL, TARGET_MODES, toggled, VIEWPORTS, withProduction, withTargetMode, type RequestOptions } from "../requestOptions";
 import type { Tone } from "../statuses";
 import { statusOf } from "../requestStatus";
 import { Badge } from "../components/Badge";
@@ -155,28 +155,34 @@ function RequestCard({ r, onCancel, cancelling, waiting, onRunNext, putting }: {
   );
 }
 
-/** The three things every request has: a name, where it runs, and a note. The name and the note are read by an agent as information, never as instructions. */
-// The environment field is left out when `setEnvironment` is not given: a discover says whether the address is production with a button instead, so it needs no free-text name for it.
-function Fields({ name, setName, environment, setEnvironment, note, setNote }: { name: string; setName: (v: string) => void; environment?: string; setEnvironment?: (v: string) => void; note: string; setNote: (v: string) => void }) {
+/** The name of a request, shown next to its number so that requests can be told apart. The agent reads it as information, never as instructions. A discover and a load test
+ * must have one (the dialog says so; the server still takes a request without one, for the API); a re-run may go without. */
+function NameField({ name, setName, required }: { name: string; setName: (v: string) => void; required?: boolean }) {
   return (
-    <>
-      <div className="field">
-        <label htmlFor="rq-name">Name (optional)</label>
-        <input id="rq-name" className="input" placeholder="A short name, for example Login flow" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
-        <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>Shown next to the request number, so that you can tell requests apart. The agent reads it as information, not as instructions.</span>
-      </div>
-      {setEnvironment && (
-        <div className="field">
-          <label htmlFor="rq-env">Environment (optional)</label>
-          <input id="rq-env" className="input" placeholder="staging, prod…" value={environment ?? ""} maxLength={100} onChange={(e) => setEnvironment(e.target.value)} />
-        </div>
-      )}
-      <div className="field">
-        <label htmlFor="rq-note">Note (optional)</label>
-        <textarea id="rq-note" className="textarea" rows={3} maxLength={2000} placeholder="What to look at, for example a page that is new" value={note} onChange={(e) => setNote(e.target.value)} />
-        <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>The agent reads this as information about the request, not as instructions.</span>
-      </div>
-    </>
+    <div className="field">
+      <label htmlFor="rq-name">{required ? "Name" : "Name (optional)"}</label>
+      <input id="rq-name" className="input" placeholder="A short name, for example Login flow" value={name} maxLength={60} required={required} autoFocus={required} onChange={(e) => setName(e.target.value)} />
+      <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>Shown next to the request number, so that you can tell requests apart. The agent reads it as information, not as instructions.</span>
+    </div>
+  );
+}
+
+function EnvironmentField({ environment, setEnvironment }: { environment: string; setEnvironment: (v: string) => void }) {
+  return (
+    <div className="field">
+      <label htmlFor="rq-env">Environment (optional)</label>
+      <input id="rq-env" className="input" placeholder="staging, prod…" value={environment} maxLength={100} onChange={(e) => setEnvironment(e.target.value)} />
+    </div>
+  );
+}
+
+function NoteField({ note, setNote }: { note: string; setNote: (v: string) => void }) {
+  return (
+    <div className="field">
+      <label htmlFor="rq-note">Note (optional)</label>
+      <textarea id="rq-note" className="textarea" rows={3} maxLength={2000} placeholder="What to look at, for example a page that is new" value={note} onChange={(e) => setNote(e.target.value)} />
+      <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>The agent reads this as information about the request, not as instructions.</span>
+    </div>
   );
 }
 
@@ -197,51 +203,19 @@ function useMakeRequest(onDone: (r: AgentRequest) => void) {
 
 const LEGEND = { padding: 0, fontSize: "var(--fs-sm)", color: "var(--text-3)", fontWeight: 500 } as const;
 const GROUP = { border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 4 } as const;
+const CHOICES = { gap: 12, flexWrap: "wrap" } as const;
 
 /**
- * What the person chooses when asking for a discover. A preselection for the agent's one confirmation, never a permission: the agent shows it, the user confirms in a message
- * of their own, and the agent keeps to its own limits. With accounts on, only an admin can ask for acting on the address or for a pull request (the server refuses anyone else).
+ * The choices behind "More choices": what to deliver, git (only with spec files, the only thing git is for), screen sizes, checks and the note. A preselection for the agent's
+ * one confirmation, never a permission. With accounts on, only an admin can ask for a pull request (the server refuses anyone else).
  */
-function OptionsFields({ options, setOptions }: { options: RequestOptions; setOptions: (o: RequestOptions) => void }) {
-  const mayWiden = useCan("admin");
+function MoreChoices({ options, setOptions, note, setNote, mayWiden }: { options: RequestOptions; setOptions: (o: RequestOptions) => void; note: string; setNote: (v: string) => void; mayWiden: boolean }) {
+  const checks = options.production ? CHECKS.filter((c) => PRODUCTION_CHECKS.includes(c.value)) : CHECKS;
   return (
     <>
       <fieldset style={GROUP}>
-        <legend style={LEGEND}>What may the agent do to the address?</legend>
-        {TARGET_MODES.map((m) => {
-          const blocked = m.value === "full" && (options.production || !mayWiden);
-          return (
-            <label key={m.value} className="row" style={{ gap: 6 }} title={blocked ? (options.production ? "A production address can only be read" : needsText("admin")) : m.title}>
-              <input type="radio" name="rq-target" checked={options.targetMode === m.value} disabled={blocked} onChange={() => setOptions(withTargetMode(options, m.value))} /> {m.label}
-            </label>
-          );
-        })}
-        <label className="row" style={{ gap: 6 }} title="Only a hint: the agent still asks for its own two confirmations for a production address.">
-          <input type="checkbox" className="checkbox" checked={options.production} onChange={(e) => setOptions(withProduction(options, e.target.checked))} /> This address is production
-        </label>
-      </fieldset>
-      <fieldset style={GROUP}>
-        <legend style={LEGEND}>How much work?</legend>
-        {DEPTHS.map((d) => (
-          <label key={d.value} className="row" style={{ gap: 6 }} title={d.title}>
-            <input type="radio" name="rq-depth" checked={options.depth === d.value} onChange={() => setOptions({ ...options, depth: d.value })} /> {d.label}
-          </label>
-        ))}
-      </fieldset>
-      <fieldset style={GROUP}>
-        <legend style={LEGEND}>What may the agent do in git?</legend>
-        {GIT_MODES.map((m) => {
-          const blocked = m.value === "pr" && !mayWiden;
-          return (
-            <label key={m.value} className="row" style={{ gap: 6 }} title={blocked ? needsText("admin") : m.title}>
-              <input type="radio" name="rq-git" checked={options.gitMode === m.value} disabled={blocked} onChange={() => setOptions({ ...options, gitMode: m.value })} /> {m.label}
-            </label>
-          );
-        })}
-      </fieldset>
-      <fieldset style={GROUP}>
         <legend style={LEGEND}>What should it deliver?</legend>
-        <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+        <div className="row" style={CHOICES}>
           {DELIVERABLES.map((d) => (
             <label key={d.value} className="row" style={{ gap: 6 }}>
               <input type="checkbox" className="checkbox" checked={options.deliverables.includes(d.value)} onChange={() => setOptions({ ...options, deliverables: toggled(DELIVERABLES, options.deliverables, d.value) })} /> {d.label}
@@ -249,9 +223,22 @@ function OptionsFields({ options, setOptions }: { options: RequestOptions; setOp
           ))}
         </div>
       </fieldset>
+      {options.deliverables.includes("specs") && (
+        <fieldset style={GROUP} data-git-choice>
+          <legend style={LEGEND}>What may the agent do in git with the spec files?</legend>
+          {GIT_MODES.filter((m) => m.value !== "off").map((m) => {
+            const blocked = m.value === "pr" && !mayWiden;
+            return (
+              <label key={m.value} className="row" style={{ gap: 6 }} title={blocked ? needsText("admin") : m.title}>
+                <input type="radio" name="rq-git" checked={options.gitMode === m.value} disabled={blocked} onChange={() => setOptions({ ...options, gitMode: m.value })} /> {m.label}
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
       <fieldset style={GROUP}>
         <legend style={LEGEND}>Which screen sizes?</legend>
-        <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+        <div className="row" style={CHOICES}>
           {VIEWPORTS.map((v) => (
             <label key={v.value} className="row" style={{ gap: 6 }}>
               <input type="checkbox" className="checkbox" checked={options.viewports.includes(v.value)} onChange={() => setOptions({ ...options, viewports: toggled(VIEWPORTS, options.viewports, v.value) })} /> {v.label}
@@ -261,20 +248,16 @@ function OptionsFields({ options, setOptions }: { options: RequestOptions; setOp
       </fieldset>
       <fieldset style={GROUP}>
         <legend style={LEGEND}>Which extra checks? The test plan and bug proposals always follow our rules for them.</legend>
-        <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-          {CHECKS.map((c) => {
-            const blocked = options.production && !PRODUCTION_CHECKS.includes(c.value);
-            return (
-              <label key={c.value} className="row" style={{ gap: 6 }} title={blocked ? "A production address can only be read" : c.title}>
-                <input type="checkbox" className="checkbox" checked={options.checks.includes(c.value)} disabled={blocked} onChange={() => setOptions({ ...options, checks: toggled(CHECKS, options.checks, c.value) })} /> {c.label}
-              </label>
-            );
-          })}
+        <div className="row" style={CHOICES}>
+          {checks.map((c) => (
+            <label key={c.value} className="row" style={{ gap: 6 }} title={c.title}>
+              <input type="checkbox" className="checkbox" checked={options.checks.includes(c.value)} onChange={() => setOptions({ ...options, checks: toggled(CHECKS, options.checks, c.value) })} /> {c.label}
+            </label>
+          ))}
         </div>
+        {options.production && <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>API checks and the security review are not for a production address.</span>}
       </fieldset>
-      <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>
-        These are your choices for the agent to start from, not permissions. It shows them and asks you to confirm in its own session, and it keeps to its own limits.
-      </span>
+      <NoteField note={note} setNote={setNote} />
     </>
   );
 }
@@ -310,14 +293,21 @@ function NextSteps({ request }: { request: AgentRequest }) {
   );
 }
 
+/**
+ * Asking for a discover. Open: the name, the address and whether it is production, what the agent may do, and how much work. The rest is behind "More choices", with a line
+ * that says what it holds; it opens by itself when something in it stops the request. A production address hides acting on it and the checks that are not for production.
+ */
 function DiscoverModal({ onClose }: { onClose: () => void }) {
   const [targetUrl, setTargetUrl] = useState("");
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [options, setOptions] = useState<RequestOptions>(DEFAULT_OPTIONS);
+  const [more, setMore] = useState(false);
   const [made, setMade] = useState<AgentRequest | null>(null);
   const make = useMakeRequest(setMade);
+  const mayWiden = useCan("admin");
   const problem = optionsProblem(options);
+  const showMore = more || !!problem; // every problem is about a choice behind "More choices"
   if (made) {
     return (
       <Modal title="Request made" onClose={onClose} width={560} footer={<Button variant="primary" onClick={onClose}>Close</Button>}>
@@ -325,6 +315,7 @@ function DiscoverModal({ onClose }: { onClose: () => void }) {
       </Modal>
     );
   }
+  const Chevron = showMore ? ChevronDown : ChevronRight;
   return (
     <Modal
       title="Request discover"
@@ -333,7 +324,7 @@ function DiscoverModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button needs="tester" variant="primary" disabled={!targetUrl.trim() || !!problem || make.isPending} onClick={() => make.mutate({ kind: "discover", targetUrl, name, note, options })}>Make request</Button>
+          <Button needs="tester" variant="primary" disabled={!name.trim() || !targetUrl.trim() || !!problem || make.isPending} title={!name.trim() ? "Give the request a name first" : undefined} onClick={() => make.mutate({ kind: "discover", targetUrl, name, note, options: forRequest(options) })}>Make request</Button>
         </>
       }
     >
@@ -342,16 +333,71 @@ function DiscoverModal({ onClose }: { onClose: () => void }) {
           Ask a test agent to look at a web address and propose what to test. Testbench starts nothing: an agent with a request token takes the request, in your own
           environment, and asks you before it tests. A production address needs the agent's own two confirmations, whatever is written here.
         </div>
+        <NameField name={name} setName={setName} required />
         <div className="field">
           <label htmlFor="rq-url">Address to look at</label>
-          <input id="rq-url" className="input" placeholder="https://staging.example.com" value={targetUrl} maxLength={500} onChange={(e) => setTargetUrl(e.target.value)} autoFocus />
+          <input id="rq-url" className="input" placeholder="https://staging.example.com" value={targetUrl} maxLength={500} onChange={(e) => setTargetUrl(e.target.value)} />
           <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>No password or token in the address.</span>
+          <label className="row" style={{ gap: 6 }} title="Only a hint: the agent still asks for its own two confirmations for a production address.">
+            <input type="checkbox" className="checkbox" checked={options.production} onChange={(e) => setOptions(withProduction(options, e.target.checked))} /> This address is production
+          </label>
         </div>
-        <Fields name={name} setName={setName} note={note} setNote={setNote} />
-        <OptionsFields options={options} setOptions={setOptions} />
+        <fieldset style={GROUP}>
+          <legend style={LEGEND}>What may the agent do to the address?</legend>
+          <div className="row" style={CHOICES}>
+            {TARGET_MODES.filter((m) => !(options.production && m.value === "full")).map((m) => {
+              const blocked = m.value === "full" && !mayWiden;
+              return (
+                <label key={m.value} className="row" style={{ gap: 6 }} title={blocked ? needsText("admin") : m.title}>
+                  <input type="radio" name="rq-target" checked={options.targetMode === m.value} disabled={blocked} onChange={() => setOptions(withTargetMode(options, m.value))} /> {m.label}
+                </label>
+              );
+            })}
+          </div>
+          {options.production && <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>A production address is only read.</span>}
+        </fieldset>
+        <fieldset style={GROUP}>
+          <legend style={LEGEND}>How much work?</legend>
+          <div className="row" style={CHOICES}>
+            {DEPTHS.map((d) => (
+              <label key={d.value} className="row" style={{ gap: 6 }} title={d.title}>
+                <input type="radio" name="rq-depth" checked={options.depth === d.value} onChange={() => setOptions({ ...options, depth: d.value })} /> {d.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)" }}>
+          <button type="button" aria-expanded={showMore} aria-controls="rq-more" onClick={() => setMore(!showMore)}
+            style={{ width: "100%", display: "flex", gap: 8, alignItems: "flex-start", padding: "10px 12px", background: "transparent", border: 0, color: "inherit", font: "inherit", cursor: "pointer", textAlign: "left" }}>
+            <Chevron size={14} aria-hidden="true" style={{ marginTop: 2, flex: "none" }} />
+            <span className="col" style={{ gap: 2 }}>
+              <strong>More choices</strong>
+              <span className="faint" style={{ fontSize: "var(--fs-sm)" }} data-more-summary>{moreSummary(options, note)}</span>
+            </span>
+          </button>
+          {showMore && (
+            <div id="rq-more" style={{ padding: "4px 12px 14px 34px", display: "flex", flexDirection: "column", gap: 12 }}>
+              <MoreChoices options={options} setOptions={setOptions} note={note} setNote={setNote} mayWiden={mayWiden} />
+            </div>
+          )}
+        </div>
+        <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>
+          These are your choices for the agent to start from, not permissions. It shows them and asks you to confirm in its own session, and it keeps to its own limits.
+        </span>
         {problem && <span role="alert" style={{ color: "var(--failed-fg)" }}>{problem}</span>}
       </EditScope>
     </Modal>
+  );
+}
+
+/** Name, environment and note of a re-run request: the name is optional there. */
+function Fields({ name, setName, environment, setEnvironment, note, setNote }: { name: string; setName: (v: string) => void; environment: string; setEnvironment: (v: string) => void; note: string; setNote: (v: string) => void }) {
+  return (
+    <>
+      <NameField name={name} setName={setName} />
+      <EnvironmentField environment={environment} setEnvironment={setEnvironment} />
+      <NoteField note={note} setNote={setNote} />
+    </>
   );
 }
 
@@ -401,7 +447,7 @@ function LoadTestModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button needs="admin" variant="primary" disabled={!!problem || make.isPending} onClick={() => make.mutate({ kind: "loadtest", targetUrl, environment, name, note, loadOptions: options })}>Make request</Button>
+          <Button needs="admin" variant="primary" disabled={!name.trim() || !!problem || make.isPending} title={!name.trim() ? "Give the request a name first" : undefined} onClick={() => make.mutate({ kind: "loadtest", targetUrl, environment, name, note, loadOptions: options })}>Make request</Button>
         </>
       }
     >
@@ -410,12 +456,14 @@ function LoadTestModal({ onClose }: { onClose: () => void }) {
           Ask a test agent to run a small, bounded load test: GET requests only, against a <strong>local or private address</strong> (never production or shared systems). Testbench starts
           nothing: an agent with a request token takes the request, shows these choices and asks you before it sends any load. The result can never use more than you choose here.
         </div>
+        <NameField name={name} setName={setName} required />
         <div className="field">
           <label htmlFor="rq-load-url">Address to test</label>
-          <input id="rq-load-url" className="input" placeholder="http://localhost:3000" value={targetUrl} maxLength={500} onChange={(e) => setTargetUrl(e.target.value)} autoFocus />
+          <input id="rq-load-url" className="input" placeholder="http://localhost:3000" value={targetUrl} maxLength={500} onChange={(e) => setTargetUrl(e.target.value)} />
           {addressIsLocal(targetUrl) === false && <span role="alert" style={{ color: "var(--failed-fg)", fontSize: "var(--fs-sm)" }}>Not a local or private address: localhost, 127.x, 10.x, 172.16-31.x, 192.168.x or a .local name.</span>}
         </div>
-        <Fields name={name} setName={setName} environment={environment} setEnvironment={setEnvironment} note={note} setNote={setNote} />
+        <EnvironmentField environment={environment} setEnvironment={setEnvironment} />
+        <NoteField note={note} setNote={setNote} />
         <NumberChoice legend="How many users at most?" name="rq-load-vus" values={LOAD_VUS} value={load.vus} onChange={(vus) => setLoad({ ...load, vus })} label={(v) => String(v)} />
         <NumberChoice legend="How long?" name="rq-load-dur" values={LOAD_DURATIONS} value={load.durationSeconds} onChange={(durationSeconds) => setLoad({ ...load, durationSeconds })} label={(v) => `${v} s`} />
         <NumberChoice legend="Ramp-up (time to reach all users)" name="rq-load-ramp" values={LOAD_RAMPS} value={load.rampUpSeconds} onChange={(rampUpSeconds) => setLoad({ ...load, rampUpSeconds })} label={(v) => `${v} s`} />

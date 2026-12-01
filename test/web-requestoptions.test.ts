@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { cleanOptions, DEFAULT_REQUEST_OPTIONS, optionsNeedAdmin as serverNeedsAdmin, REQUEST_OPTIONS } from "../server/agentrequests.ts";
 import {
-  DEFAULT_OPTIONS, DELIVERABLES, DEPTHS, GIT_MODES, optionsNeedAdmin, optionsProblem, optionsSummary, START_COMMAND, START_SKILL, TARGET_MODES, toggled, VIEWPORTS, withProduction, withTargetMode, CHECKS,
+  DEFAULT_OPTIONS, DELIVERABLES, DEPTHS, forRequest, GIT_MODES, moreSummary, optionsNeedAdmin, optionsProblem, optionsSummary, START_COMMAND, START_SKILL, TARGET_MODES, toggled, VIEWPORTS, withProduction, withTargetMode, CHECKS,
   type RequestOptions,
 } from "../web/src/requestOptions.ts";
 
@@ -90,6 +90,24 @@ describe("what the request card says", () => {
       "Act on the target · Push and open a pull request · spec files · mobile · depth: deep",
     );
     assert.match(optionsSummary(withProduction(DEFAULT_OPTIONS, true)), / · production$/);
+  });
+});
+
+describe("the dialog's More choices and what it sends", () => {
+  it("sends no git choice without spec files, and keeps it with them (run #40: a request without specs said preselected local)", () => {
+    assert.equal(forRequest(DEFAULT_OPTIONS).gitMode, "off");
+    assert.deepEqual({ ...forRequest(DEFAULT_OPTIONS), gitMode: DEFAULT_OPTIONS.gitMode }, DEFAULT_OPTIONS, "nothing else changes");
+    const specs: RequestOptions = { ...DEFAULT_OPTIONS, deliverables: [...DEFAULT_OPTIONS.deliverables, "specs"], gitMode: "pr" };
+    assert.equal(forRequest(specs).gitMode, "pr");
+    assert.equal(cleanOptions(forRequest(DEFAULT_OPTIONS)).gitMode, "off", "the server takes it");
+  });
+
+  it("says in one line what is behind More choices", () => {
+    assert.equal(moreSummary(DEFAULT_OPTIONS, ""), "test plan, test cases, observations, bug proposals · desktop, tablet, mobile · 5 checks · no note");
+    assert.equal(moreSummary(withProduction(DEFAULT_OPTIONS, true), " a note "), "test plan, test cases, observations, bug proposals · desktop, tablet, mobile · 3 checks · a note");
+    const specs: RequestOptions = { ...DEFAULT_OPTIONS, deliverables: ["specs"], viewports: [], checks: ["visual"] };
+    assert.equal(moreSummary(specs, ""), "spec files (commit on a local branch) · no screen size · 1 check · no note");
+    assert.equal(moreSummary({ ...DEFAULT_OPTIONS, deliverables: [], checks: [] }, ""), "nothing to deliver · desktop, tablet, mobile · no extra checks · no note");
   });
 });
 

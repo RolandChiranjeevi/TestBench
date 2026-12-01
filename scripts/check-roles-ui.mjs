@@ -1020,17 +1020,29 @@ for (const who of Object.keys(TABS)) {
   check("requests: withdrawing it marks it Cancelled", await eventually(async () => (await tq.page.locator(`[data-request="${asked.id}"]`).getAttribute("data-status")) === "cancelled"));
   await tq.close();
 
-  // The Request discover dialog: the choices for what the agent may do. A tester can pick reading and a local branch; acting on the address and a pull request are off for
-  // them (an admin can), and saying the address is production takes acting on it away. Once the request is made, how to start the agent is on screen.
+  // The Request discover dialog (UI round 2026-12-01): the name first, required and in focus; the address, production, what the agent may do and how much work are open; the rest
+  // is behind "More choices", and the git choice shows only with spec files (git is only for them). A tester can pick reading and a local branch; acting on the address and a
+  // pull request are off for them (an admin can), and saying the address is production takes acting on it away. Once the request is made, how to start the agent is on screen.
   const dq = await open("tester", `/p/${A}/automated?view=requests`);
   await dq.page.getByRole("button", { name: "Request discover" }).first().click();
+  const focusedId = (p) => p.evaluate(() => document.activeElement?.id ?? "");
+  check("request dialog: the name is the first field and has the focus", await eventually(async () => (await focusedId(dq.page)) === "rq-name" &&
+    (await dq.page.locator("[role=dialog] input, [role=dialog] textarea").first().getAttribute("id")) === "rq-name"));
+  check("request names: the dialog has a required Name field of one line and at most 60 characters", await eventually(async () =>
+    (await dq.page.getByLabel("Name", { exact: true }).count()) === 1 && (await dq.page.getByLabel("Name", { exact: true }).getAttribute("maxlength")) === "60"));
+  await dq.page.getByLabel("Address to look at").fill("https://options-check.example.com");
+  check("request dialog: Make request stays off with an address and no name", await eventually(async () => await dq.page.getByRole("button", { name: "Make request" }).isDisabled()));
+  check("request dialog: More choices is closed, and its line says what is behind it", await eventually(async () =>
+    (await dq.page.getByRole("checkbox", { name: "Spec files" }).count()) === 0 && (await dq.page.locator("[data-more-summary]").innerText()).includes("· no note")));
+  await dq.page.getByRole("button", { name: /^More choices/ }).click();
+  check("request dialog: with More choices open, the git choice is not there until spec files are chosen", await eventually(async () =>
+    (await dq.page.getByRole("checkbox", { name: "Spec files" }).count()) === 1 && (await dq.page.getByRole("radio", { name: "Commit on a local branch" }).count()) === 0));
+  await dq.page.getByRole("checkbox", { name: "Spec files" }).check();
   check("request dialog: a tester can pick reading and a local branch, but acting on the address and a pull request are off", await eventually(async () =>
     (await dq.page.getByRole("radio", { name: "Only read" }).isEnabled()) && (await dq.page.getByRole("radio", { name: "Commit on a local branch" }).isEnabled()) &&
     (await dq.page.getByRole("radio", { name: "Act on the target" }).isDisabled()) && (await dq.page.getByRole("radio", { name: "Push and open a pull request" }).isDisabled())));
-  await dq.page.getByLabel("Address to look at").fill("https://options-check.example.com");
-  check("request names: the dialog has a Name field of one line and at most 60 characters", await eventually(async () =>
-    (await dq.page.getByLabel("Name (optional)").count()) === 1 && (await dq.page.getByLabel("Name (optional)").getAttribute("maxlength")) === "60"));
-  if ((await dq.page.getByLabel("Name (optional)").count()) === 1) await dq.page.getByLabel("Name (optional)").fill("Options check"); // without the field the checks above and below fail by name, not by a timeout
+  if ((await dq.page.getByLabel("Name", { exact: true }).count()) === 1) await dq.page.getByLabel("Name", { exact: true }).fill("Options check"); // without the field the checks above and below fail by name, not by a timeout
+  check("request dialog: a name turns Make request on", await eventually(async () => await dq.page.getByRole("button", { name: "Make request" }).isEnabled()));
   await dq.page.getByRole("button", { name: "Make request" }).click();
   check("request dialog: once the request is made, the next steps and the lines to copy are on screen", await eventually(async () =>
     (await dq.page.locator("[data-next-steps]").count()) === 1 && (await dq.page.getByText("claude --permission-mode default").count()) === 1 &&
@@ -1048,12 +1060,24 @@ for (const who of Object.keys(TABS)) {
   await dq.close();
   const da = await open("admin", `/p/${A}/automated?view=requests`);
   await da.page.getByRole("button", { name: "Request discover" }).first().click();
+  await da.page.getByRole("button", { name: /^More choices/ }).click();
+  await da.page.getByRole("checkbox", { name: "Spec files" }).check();
   check("request dialog: an admin can pick acting on the address and a pull request", await eventually(async () =>
     (await da.page.getByRole("radio", { name: "Act on the target" }).isEnabled()) && (await da.page.getByRole("radio", { name: "Push and open a pull request" }).isEnabled())));
   await da.page.getByRole("radio", { name: "Act on the target" }).check();
   await da.page.getByRole("checkbox", { name: "This address is production" }).check();
-  check("request dialog: saying the address is production takes acting on it away, for an admin too", await eventually(async () =>
-    (await da.page.getByRole("radio", { name: "Only read" }).isChecked()) && (await da.page.getByRole("radio", { name: "Act on the target" }).isDisabled())));
+  check("request dialog: saying the address is production takes acting on it away, for an admin too, and the checks not for production", await eventually(async () =>
+    (await da.page.getByRole("radio", { name: "Only read" }).isChecked()) && (await da.page.getByRole("radio", { name: "Act on the target" }).count()) === 0 &&
+    (await da.page.getByRole("checkbox", { name: "Security review" }).count()) === 0 && (await da.page.getByRole("checkbox", { name: "Visual review" }).count()) === 1));
+  await da.page.getByRole("button", { name: "Cancel", exact: true }).click();
+  // The load test dialog: the same rule for the name.
+  await da.page.getByRole("button", { name: "Request load test" }).first().click();
+  check("load test dialog: the name is the first field, has the focus, and is required", await eventually(async () => (await focusedId(da.page)) === "rq-name" &&
+    (await da.page.locator("[role=dialog] input, [role=dialog] textarea").first().getAttribute("id")) === "rq-name"));
+  await da.page.getByLabel("Address to test").fill("http://localhost:3000");
+  const loadMake = da.page.getByRole("dialog").getByRole("button", { name: "Make request" });
+  check("load test dialog: Make request stays off with an address and no name, and a name turns it on", await eventually(async () => await loadMake.isDisabled()) &&
+    await (async () => { await da.page.getByLabel("Name", { exact: true }).fill("Load check"); return eventually(async () => await loadMake.isEnabled()); })());
   await da.page.getByRole("button", { name: "Cancel", exact: true }).click();
   await da.close();
 
