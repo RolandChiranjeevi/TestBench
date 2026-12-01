@@ -534,7 +534,7 @@ def precheck(rid, path, read=False, values=0, checks=None):
                     missing = [v for v, rx in WRONG_KIND_VALUES.items() if not re.search(rx, why, re.I)]
                     if missing:
                         gaps.append(f"{where}: does not say what happened with: {', '.join(missing)} (every wrong-kind row names spaces, emoji, <>, line break)")
-                if {"wrong-kind", "empty"} & set(classes) and NO_ASSUMPTION.search(why) and "(bug)" not in why:
+                if {"wrong-kind", "empty"} & set(classes) and NO_ASSUMPTION.search(why) and "(bug)" not in why and "(free text)" not in why:  # demo #38: a message box takes any text
                     gaps.append(f"{where}: only spaces, an emoji, < or > or a line break accepted is a bug, never an observation (step 3): write the bug report and mark the row issue with (bug)")
                 if "amounts" in classes and status != "not tried":
                     c = re.search(r"carts: (\d+)(?: of (\d+))?", why)

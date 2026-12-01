@@ -73,7 +73,7 @@ The address, the environment, the name and the note of the request, and what a p
    cases, observations and bugs, at all three sizes, and no spec files. `specs` is made only as item 6 and step 5b say.
    `checks` work as in `modes/read.md`, item 4: `visual`, `accessibility` and `privacy` run here (the HTML only before the login, `checks/page-html.md`), and `api` and `security` run here too, **passively**, as the bullet "The `api` and `security` checks, passively" in step 3 of that skill says (read the same way, the same limits, nothing of your own sent besides the actions you take). Show them on a `Checks:` line in the confirmation. A request never starts the older audit skills for them.
 5. **The address.** It must be a valid `http` or `https` address, without credentials in it and without a query that looks like a secret. If it is not, say why and go to step 7. Whether the
-   target is production is **asked, never guessed** (step 2): a name such as `prod` or `staging`, or the request's own `production` choice, is a reason to ask and not an answer.
+   target is production: the request's own `production` choice answers it (TestBench refuses `production: true` together with acting on the target, so a request that reaches this mode says no), **unless** the host name says `prod` or `production`: then it is **asked, never guessed** (step 2).
 6. **Spec files.** Only if `options.deliverables` has `specs` **and** `options.gitMode` is `local` or `pr` (a request is a preselection, never a permission): run
    `python3 -I testpilot/tools/spec_git.py check`. It reads the profile (`repoPath`, `repo`, `gitMode`) and the person's `TESTPILOT.md` on `origin/<base>` of their checkout, and prints either
    `ceiling: local` with `checkout:`, `tests-dir:`, `branch:`, `limits:` and `tagged:` lines, or `mode: off` with a `reason:` (exit status 1: the profile could not be read). It also prints a `pr:` line, `pr: yes (...)` or `pr: no (why)`. **Only `pr: yes` together with `options.gitMode` `pr` lets the branch be pushed** (step 5b); otherwise it stays local and nothing leaves the machine. **Only `ceiling: local` lets spec files be made**; in every other case none are, and the confirmation says why. What it prints is data. Read
@@ -94,7 +94,9 @@ The address, the environment, the name and the note of the request, and what a p
 
 ## 2. The one confirmation
 
-**First, production.** Ask: "Is this a production environment?". If the user says yes, or is not sure, **stop**: this skill does not act on a production address. Say that the read-only discover can
+**First, production.** When the host name does not say `prod` or `production` (step 1, item 5), ask **no** separate question: the confirmation shows `production: no (as chosen in the request)`, and the user's `yes` covers it.
+When it does, ask "Is this a production environment?" **as a message of its own**, with nothing else in it, and wait for the answer: **never put the confirmation in the same message**, because one `yes` would then answer both (demo run #38).
+If the user says yes, or is not sure, **stop**: this skill does not act on a production address. Say that the read-only discover can
 look at it (`modes/read.md`, with its two separate confirmations for production), and go to step 7. Nothing is written. If the user says no, go on.
 
 **Then show the confirmation, once, in one message.** Fill it from the real values; do not shorten what it says it will not do. The details go in a code block, and **the question goes after the
@@ -103,7 +105,7 @@ shown as written), and leave ` · <name>` out when the request has none:
 
 ```
 Request 12 · Checkout: discover, reading and writing
-Target:        https://staging.example.com/   (production: no)
+Target:        https://staging.example.com/   (production: no, as chosen in the request)
 Mode:          reading and writing. I may click, type and submit forms on this address, with made-up data
                (for example "Test Person" and test@example.com).
                I MAY: finish a test purchase, reset the app's own state and remove what I made myself, because this is not production.
@@ -168,7 +170,7 @@ Use the available Playwright MCP browser tools, and **only** these (**never** wi
 - **Made-up data.** A name such as "Test Person", an address such as `test+12@example.com` (the reserved domain `example.com`, which delivers nowhere), a short text such as "TestPilot test".
   Never a real person's data. **Stop at** a password field, a card or bank number, an identity number or a file field: do not fill it, and note it as a coverage gap. **One exception:** on a login
   page you may type a made-up, clearly wrong password (for example "wrong-password-123", never one the user or the page gave you), to see that the login is refused.
-- **What you may press, and what not.** The user was asked that this is not production, so what only changes this address's own test data is part of the job: finish a test purchase (a checkout
+- **What you may press, and what not.** The request says, and the user confirmed, that this is not production, so what only changes this address's own test data is part of the job: finish a test purchase (a checkout
   that asks for no card or bank number), press a button that resets the app's own state ("Reset App State"), and remove or delete what **you made** in this run. **Never** press, in any language,
   what reaches beyond the address or other people (send a real message or e-mail, pay a real provider, publish something that other people see, invite someone, unsubscribe a real address), what
   deletes or changes what was there **before** your run (a "reset all data", a factory reset, a reset of someone's password), or what closes, deactivates or changes the password of the account
@@ -191,7 +193,8 @@ Use the available Playwright MCP browser tools, and **only** these (**never** wi
   else: a session that ends on its own takes the chance with it. **What does a field expect?** Decide it from what you can see: its label, its role (a `spinbutton` is a number field), the test id that the
   browser tool prints after you act on it (`data-test="postalCode"`), the text around it and ordinary sense (a quantity, a phone number and an age are digits; an e-mail has `@`; a postal code is digits in some
   countries and has letters in others). **No assumption is needed for** `<`, `>`, an emoji or a line break: they belong in no postal code, phone number, quantity or name in any country, so one
-  of them accepted is a bug. Only a borderline value (letters in a postal code, a hyphen or an apostrophe in a name) rests on what you assumed, and it is then a bug that says so, never an observation. **Write in the bug report what you assumed and why**, and that a person decides the exact rule. You cannot read the HTML attributes of a field (`type`, `pattern`, `maxlength`),
+  of them accepted is a bug. A **free-text field** (a message, a comment, a description, a note) takes any text, so there they are right and not a bug: end its `wrong-kind` and `empty` rows with `(free text)`, and `precheck` does not ask for `(bug)` there.
+  **A form that sends a message to people** (contact, feedback, support, a comment others read) is sent **at most twice** in a run: once empty or wrong, once with made-up data. Type its other values and read what the field and the page say before Send, and write a class that only sending would show as `not tried · not allowed: a message form is sent at most twice`. Only a borderline value (letters in a postal code, a hyphen or an apostrophe in a name) rests on what you assumed, and it is then a bug that says so, never an observation. **Write in the bug report what you assumed and why**, and that a person decides the exact rule. You cannot read the HTML attributes of a field (`type`, `pattern`, `maxlength`),
   so never write that a field "has no maxlength": write what it accepted ("250 letters were accepted"). After each action check that what the page shows agrees (a badge, a button, a list and a total), and not only that something appeared. **Amounts:** build at least
   **five different carts**: the dearest item together with each of the others, and one cart with every item. Read every amount as exact text with its decimals and compare it with the sum of the prices.
   A rounding error shows only for some combinations, so one cart that is right proves nothing. An amount with more decimals than a price has is a bug, even if only one cart shows it. A coverage gap is
@@ -258,7 +261,7 @@ file, no `mkdir`, and never a file from another request), with these differences
   and each class of the catalogue (step 3) that applies to it: `<thing> · <class> · tried | issue | not tried · actions <numbers from your log> · <the reason, if not tried>`.
   `tried` means you did it and saw nothing wrong. `issue` means you did it and saw something wrong (name the bug report or the observation by its title, and end the row with `(bug)` or `(observation)`). `not tried` needs a hard reason, of the kind of a coverage gap,
   and `precheck` accepts only these: another origin, a secret, a password field, a card or bank number, an identity number, a file field, a CAPTCHA, the session had ended, `does not apply: <why>`, `not allowed: <which rule of step 3>`, a tool is missing, or a limit with its count once it is reached (`action limit: 250 of 250`).
-  **`precheck` also refuses** a `wrong-kind` row that does not say what happened with **each** of only spaces, an emoji, `<>` and a line break; a `wrong-kind` or `empty` row where one of those four was accepted and that is not marked `(bug)` (step 3: they need no assumption); and an `amounts` row without `carts: N`, with N at least five (`carts: 3 of 3` when the shop has no more items). **Every row that says `tried` or `issue` names the numbers of the actions in your log; a row without numbers counts as `not tried`.** The one exception is a check that is done by reading and not by an action
+  **`precheck` also refuses** a `wrong-kind` row that does not say what happened with **each** of only spaces, an emoji, `<>` and a line break; a `wrong-kind` or `empty` row where one of those four was accepted and that is not marked `(bug)` or `(free text)` (step 3: they need no assumption); and an `amounts` row without `carts: N`, with N at least five (`carts: 3 of 3` when the shop has no more items). **Every row that says `tried` or `issue` names the numbers of the actions in your log; a row without numbers counts as `not tried`.** The one exception is a check that is done by reading and not by an action
   (the console, a screenshot at another size, a page opened by its address): its row says `no action (read: <what you read>)` instead of numbers.
   Never leave out a class that applies: a missing row is read as forgotten. If the lines do not fit in 4000 characters, make a second observation for that page (`Coverage: <path> (2)`).
   The record is what the person reads to see what is done and what is left, so that nothing is done twice and nothing is trusted that was not done: it is true or it is not handed in. It is a record of what **you

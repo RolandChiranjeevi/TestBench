@@ -284,11 +284,11 @@ class ConfirmationTests(unittest.TestCase):
     def test_the_exception_is_for_this_read_only_discover_alone_and_the_rules_say_so(self):
         self.assertIn("The one exception is the production question of this read-only discover", flat(TEXT))
         rules = flat(RULES)
-        self.assertIn("**One exception, for a read-only discover only**", rules)
-        self.assertIn("For everything that acts on a target or puts load on it (`testpilot-request-discover` in write mode, `testpilot-request-loadtest`) the question is asked as before.", rules)
+        self.assertIn("**One exception, for a discover only** (`testpilot-request-discover`, both modes)", rules)
+        self.assertIn("For a load test (`testpilot-request-loadtest`) the question is asked as before.", rules)
         self.assertIn("A request still confirms nothing, and a production target still needs its two separate confirmations.", rules)
-        # the writing skill and the load test keep their own separate question
-        self.assertIn('Ask: "Is this a production environment?". If the user says yes, or is not sure, **stop**', whole("write"))
+        # demo #38: the writing skill asks only when the host name says prod, and then as a message of its own
+        self.assertIn('ask "Is this a production environment?" **as a message of its own**, with nothing else in it', whole("write"))
 
     def test_a_redirect_that_only_adds_or_removes_www_or_upgrades_to_https_is_the_same_site_and_any_other_redirect_stops(self):
         # live test 2026-11-23: saucedemo.com redirected to www.saucedemo.com and the agent stopped after the user's yes
