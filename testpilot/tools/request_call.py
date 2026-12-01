@@ -80,9 +80,9 @@ def fail(message, status=1):
 def find_config():
     """Where the configuration is: `.testpilot/` of this folder (an agent folder, as before), or else `~/.testpilot/`, so that claude can be started in any folder (plan 10b). For `~/.testpilot/` the
     helper moves into it, so that `audits/` and `.env` are those of `~/.testpilot/`, and relative paths too. Returns the folder of testbench.json, or None if there is neither."""
-    if os.path.exists(".testpilot/testbench.json"):
-        return ".testpilot"
     home = os.path.join(os.path.expanduser("~"), ".testpilot")
+    if os.path.exists(".testpilot/testbench.json") and os.path.realpath(".testpilot") != os.path.realpath(home):  # started in ~: that is ~/.testpilot/, so move into it
+        return ".testpilot"
     if os.path.exists(os.path.join(home, "testbench.json")):
         os.chdir(home)
         return home

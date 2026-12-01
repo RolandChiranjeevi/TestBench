@@ -334,6 +334,7 @@ repository before; its history is kept, and old pull request numbers are written
 | `audits/` | Audit packages that a run produces. Git-ignored. |
 | `examples/testpilot-audits/` | Three finished audit packages, kept as references. |
 
+The repository is also a Claude Code plugin: `claude --plugin-dir /path/to/TestBench` in any folder gives `/testpilot:testpilot-requests`, with a hook that bounds a session while it works on a request ([docs/agent-requests.md](docs/agent-requests.md), "The TestPilot plugin").
 TestPilot runs from Claude Code on your own computer. It is not part of the Docker image. `npm run test:python` runs its tests.
 Everything it sends to Testbench is a proposal that a person decides on.
 

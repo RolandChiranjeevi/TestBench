@@ -1381,6 +1381,17 @@ class ConfigurationInTheHomeFolder(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(self.stub.seen[0]["auth"], "Bearer tbrq_fromhomeenvfile")
 
+    def test_started_in_the_home_folder_itself_it_is_still_the_home_folder_s_env_and_audits(self):
+        # live run 2026-11-30: `cd ~ && claude`, so ./.testpilot/ is ~/.testpilot/, and the helper read ~/.env (another file) and found no token
+        (self.tp / ".env").write_text("TB_REQ_TOK=tbrq_fromhomeenvfile\n")
+        (self.home / ".env").write_text("SOMETHING_ELSE=1\n")
+        self.stub.body = request(1, kind="discover", status="claimed", claimedAt="2026-11-23 19:42:13")
+        p = run_helper(self.home, self.stub.server_port, "claim", "1", profile=False, token=None, env_extra={"HOME": str(self.home)})
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.stub.seen[0]["auth"], "Bearer tbrq_fromhomeenvfile")
+        line = next(l for l in p.stdout.splitlines() if l.startswith("{"))
+        self.assertEqual(json.loads(line)["folder"], str(self.tp / "audits" / "request-1" / "20261123-194213"))
+
     def test_a_broken_home_profile_is_an_error_that_names_it_and_not_a_fallback(self):
         (self.tp / "testbench.json").write_text("{not json")
         p = self.run_it("list")
@@ -1474,6 +1485,18 @@ class PluginTests(unittest.TestCase):
         self.assertEqual({Path(p).name for p in m["skills"]}, {"testpilot-requests", "testpilot-request-discover", "testpilot-request-loadtest"})
         for p in m["skills"]:
             self.assertTrue((ROOT / p / "SKILL.md").is_file(), p)
+
+    def test_the_plugin_brings_its_own_pinned_browser_and_its_hook(self):
+        m = json.loads(self.MANIFEST.read_text())
+        args = m["mcpServers"]["browser"]["args"]
+        self.assertEqual(args[-1], "${CLAUDE_PLUGIN_ROOT}/testpilot/tools/browser.py")
+        self.assertTrue((ROOT / "testpilot/tools/browser.py").is_file())
+        self.assertRegex((ROOT / "testpilot/tools/browser.py").read_text(), r'PLAYWRIGHT_MCP = "@playwright/mcp@\d+\.\d+\.\d+"', "a pinned version, never @latest")
+        hook = m["hooks"]["PreToolUse"][0]
+        self.assertIn("mcp__.*", hook["matcher"])
+        self.assertIn("${CLAUDE_PLUGIN_ROOT}/testpilot/hooks/guard.py", hook["hooks"][0]["command"])
+        out = subprocess.run([sys.executable, "-I", str(ROOT / "testpilot/tools/browser.py"), "--test"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.stdout.strip(), "ok", out.stderr)
 
     def test_the_entry_skill_tells_where_the_tools_are(self):
         text = (ROOT / ".claude/skills/testpilot-requests/SKILL.md").read_text()

@@ -13,7 +13,7 @@ Input:
 
 Paths in this file are relative to this file. The contract is `../../references/audit-contract.md`.
 
-**The tools.** This skill comes with the TestPilot plugin, whose folder is `${CLAUDE_PLUGIN_ROOT}`. Wherever this file, or a file it hands over to or reads, says `python3 -I testpilot/tools/<tool>.py`, run `python3 -I ${CLAUDE_PLUGIN_ROOT}/testpilot/tools/<tool>.py` with the rest of the command unchanged: the folder you are in has no `testpilot/`. (If that folder is not a real path but starts with a `$`, the skill was started from the TestBench repo itself, without the plugin: then `testpilot/tools/<tool>.py` is right as written.)
+**The tools.** This skill comes with the TestPilot plugin, whose folder is `${CLAUDE_PLUGIN_ROOT}`. Wherever this file, or a file it hands over to or reads, says `python3 -I testpilot/tools/<tool>.py`, run `python3 -I ${CLAUDE_PLUGIN_ROOT}/testpilot/tools/<tool>.py` with the rest of the command unchanged: the folder you are in has no `testpilot/`. (If that folder is not a real path but starts with a `$`, the skill was started from the TestBench repo itself, without the plugin: then `testpilot/tools/<tool>.py` is right as written.) **The browser** is the plugin's own (its tools are named `mcp__plugin_testpilot_browser__browser_…`, with a profile of its own in `~/.testpilot/browser-profile`). Only when the folder you are in has a `.mcp.json` with a Playwright server of its own, use that one instead, and never both in one request: the cookie helper reads the store of the browser that was used.
 
 Before starting, read:
 - `../testpilot/SKILL.md`

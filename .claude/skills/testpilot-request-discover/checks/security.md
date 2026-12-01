@@ -6,7 +6,7 @@ Followed from step 3 of the mode file when the request chose `security` (in both
   you may read its **response headers** with `browser_network_request` and `part: "response-headers"`, at most once per page. **Never** `part: "request-headers"` (it holds cookies and tokens),
   **never** `part: "response-body"` except the page's own HTML as `checks/page-html.md` allows, **never** the call without a `part`, and never a `filename`: a permission rule cannot hold you to
   this, so the text must. The reads count as browser calls. These headers **never** show `Set-Cookie`: Playwright leaves cookies out, so an empty list there says nothing about cookies.
-- **Reading cookies** (this file and `checks/privacy.md`). Once, at the end of exploring (the browser writes its cookie store to disk some seconds after a page sets a cookie), run
+- **Reading cookies** (this file and `checks/privacy.md`). Once, at the end of exploring, run, as it is (it waits the few seconds the browser needs to write its cookie store itself, so never put `sleep` before it),
   `python3 -I testpilot/tools/cookies.py --url <the confirmed address> --folder <the folder of this claim>`. It reads the browser's own cookie store and prints, for the confirmed host and
   since the claim, each cookie's **name and flags** (`Secure`, `HttpOnly`, `SameSite`) and when it was set, **never its value**; it also sees the cookies a script sets. It is not a browser call.
   If it prints `blocked: <reason>`, the cookie rows of the scope are `blocked` with that reason, never `done`.
