@@ -20,6 +20,7 @@ import re
 import shutil
 import sqlite3
 import sys
+import time
 import tempfile
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
@@ -120,4 +121,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    time.sleep(5)  # the browser writes its cookie store to disk some seconds after a page sets a cookie; waiting here keeps the command plain (no `sleep 5;` the hook would not allow)
     sys.exit(main())

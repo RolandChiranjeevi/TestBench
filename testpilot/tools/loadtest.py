@@ -293,9 +293,9 @@ def go_home():
     """Where the configuration is: `.testpilot/` of this folder (an agent folder, as before), or else `~/.testpilot/`, so that claude can be started in any folder (plan 10b). For `~/.testpilot/` the
     tool moves into it, so that `audits/` is that of `~/.testpilot/`. Returns True if it moved. The same as in
     request_call.py: `python3 -I` does not let one tool import another."""
-    if os.path.exists(".testpilot/testbench.json"):
-        return False
     home = os.path.join(os.path.expanduser("~"), ".testpilot")
+    if os.path.exists(".testpilot/testbench.json") and os.path.realpath(".testpilot") != os.path.realpath(home):  # started in ~: that is ~/.testpilot/, so move into it
+        return False
     if os.path.exists(os.path.join(home, "testbench.json")):
         os.chdir(home)
         return True

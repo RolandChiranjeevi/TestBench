@@ -1381,6 +1381,17 @@ class ConfigurationInTheHomeFolder(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(self.stub.seen[0]["auth"], "Bearer tbrq_fromhomeenvfile")
 
+    def test_started_in_the_home_folder_itself_it_is_still_the_home_folder_s_env_and_audits(self):
+        # live run 2026-11-30: `cd ~ && claude`, so ./.testpilot/ is ~/.testpilot/, and the helper read ~/.env (another file) and found no token
+        (self.tp / ".env").write_text("TB_REQ_TOK=tbrq_fromhomeenvfile\n")
+        (self.home / ".env").write_text("SOMETHING_ELSE=1\n")
+        self.stub.body = request(1, kind="discover", status="claimed", claimedAt="2026-11-23 19:42:13")
+        p = run_helper(self.home, self.stub.server_port, "claim", "1", profile=False, token=None, env_extra={"HOME": str(self.home)})
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.stub.seen[0]["auth"], "Bearer tbrq_fromhomeenvfile")
+        line = next(l for l in p.stdout.splitlines() if l.startswith("{"))
+        self.assertEqual(json.loads(line)["folder"], str(self.tp / "audits" / "request-1" / "20261123-194213"))
+
     def test_a_broken_home_profile_is_an_error_that_names_it_and_not_a_fallback(self):
         (self.tp / "testbench.json").write_text("{not json")
         p = self.run_it("list")
