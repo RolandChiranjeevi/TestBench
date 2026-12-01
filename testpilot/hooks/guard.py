@@ -24,6 +24,7 @@ TOOL_ACTIONS = {
     "spec_git": {"check", "write", "push"},
     "loadtest": {"plan", "run"},
     "cookies": None,  # takes flags only
+    "apiprobe": None,  # flags only, and only in write mode (it sends)
 }
 READ_TOOLS = {"navigate", "snapshot", "resize", "console_messages", "network_requests", "network_request", "find", "take_screenshot", "type", "handle_dialog", "wait_for"}
 ACT_TOOLS = {"click", "fill_form", "select_option", "press_key", "hover", "navigate_back"}
@@ -111,7 +112,10 @@ def guard_marked(call, mode, folder, state_path, request):
         bad = denied_command(command)
         if bad:
             return decide("deny", f"{held}: {bad} is not used while a request is taken. Use the helper (testpilot/tools/) or the Read tool.")
-        if tool_call(command):
+        called = tool_call(command)
+        if called and called[0] == "apiprobe" and mode != "write":
+            return decide("deny", f"{held}: read-only, so apiprobe.py (which sends) is not used.")
+        if called:
             return decide("allow", f"{held}: a helper command")
         if folder and re.fullmatch(r"mkdir -p " + re.escape(folder) + r"(/[A-Za-z0-9._-]+)*", command.strip()):
             return decide("allow", f"{held}: the claim folder")

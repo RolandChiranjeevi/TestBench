@@ -10,3 +10,8 @@ Followed from step 3 of the mode file when the request chose `api` (in both mode
 - **Never a body** of these calls: they may hold other people's data. So what an answer contains, its shape, and its error messages are not checked here, and the scope says so.
 - Each is an **observation** whose title starts with `API:`, with severity `info` or `low`, and says which page and which call. Report what is **missing or odd**, never as a confirmed fault of
   the server. The reads count as browser calls.
+- **In write mode only: one malformed call to each API path (`api.negative`).** Once, after exploring, if the page called its own API: run
+  `python3 -I testpilot/tools/apiprobe.py --url <the confirmed address> --path <METHOD>:<path> ...` with at most 5 same-origin paths that `browser_network_requests` showed the page calling, as `GET:/api/products` or `POST:/api/draft` (the path only, no query). Run it as it is, alone. It refuses
+  another origin, PUT, PATCH and DELETE, and every path whose name says reset, delete, checkout, pay, register, order or logout, and it never sends a cookie, so it touches no account. Read mode never runs it.
+  Write each line it prints as it says: `bug` is a bug report (it repeated, the tool asked twice), `observation` an observation whose title starts with `API:`, a stack trace an observation of severity `high`, and `right: refused` nothing.
+  The scope row `api.negative` is `done` with the paths probed, `issue` with what was found, or `not run` when the page called no API of its own (say so).

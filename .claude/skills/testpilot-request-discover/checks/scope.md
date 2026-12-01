@@ -61,6 +61,7 @@ left out because it is obvious.
 | api.failing | api | yes | yes | the calls that fail (4xx or 5xx) |
 | api.other-hosts | api | yes | yes | the hosts of calls to other origins |
 | api.headers | api | yes | yes | `Content-Type` and `Cache-Control` of up to 3 calls per page |
+| api.negative | api | no | yes | one malformed call to each of up to 5 same-origin API paths the page itself called (`testpilot/tools/apiprobe.py`, write mode only) |
 | api.bodies | api | no | no | what an answer contains, its shape and its error messages (bodies are never read) |
 | security.headers | security | yes | yes | the protective response headers of each page |
 | security.csp-unsafe | security | yes | yes | `'unsafe-inline'` or `'unsafe-eval'` in the `Content-Security-Policy` |

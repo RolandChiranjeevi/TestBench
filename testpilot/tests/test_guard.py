@@ -105,6 +105,13 @@ class Guard(unittest.TestCase):
         self.assertEqual(self.call(P + "run_code_unsafe"), "deny")
         self.assertEqual(self.call(P + "file_upload"), "deny")
 
+    def test_the_api_probe_sends_so_it_is_for_the_write_mode_only(self):
+        command = f"python3 -I {ROOT}/testpilot/tools/apiprobe.py --url http://127.0.0.1:4310/ --path POST:/api/draft"
+        self.mark("read")
+        self.assertEqual(self.call("Bash", command=command), "deny")
+        self.mark("write")
+        self.assertEqual(self.call("Bash", command=command), "allow")
+
     def test_lock_2_a_second_value_waits_for_the_request_list(self):
         self.mark("read")
         P = "mcp__playwright__browser_"
