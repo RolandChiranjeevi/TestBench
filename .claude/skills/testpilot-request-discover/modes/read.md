@@ -7,7 +7,7 @@ Input: the number of a discover request that `/testpilot-requests` has **taken**
 
 Paths in this file are relative to the skill's folder (`SKILL.md`, "Paths"). Before starting, read:
 - `../testpilot/SKILL.md` (the boundaries: the agent proposes, people decide)
-- `../../references/agent-rules.md` (in particular rules 3, 4, 5, 6, 11, 12 and 13)
+- `../../references/agent-rules.md` (in particular rules 3, 4, 5, 6, 11, 12, 13 and 14)
 - `../testpilot-requests/SKILL.md`, steps 2 and 8 (the helper, the token, giving a request back)
 - `../bug-reporting/SKILL.md` and `../test-planning/SKILL.md` (**always**, whatever the request's options say: the plan follows the test-planning rules and every bug proposal follows the bug-reporting rules; they are not choices)
   - From bug-reporting a discover keeps: short `steps`, `expected` and `actual`, no secrets, status `proposed`, and a bug only for something you saw fail; a deviation that needs a requirement or design reference to count is an observation. Every bug report follows `../bug-reporting/templates/discover-bug.md` (the fields, and the headings of its `description`). It does **not** use evidence ids, the `evidence/` folder, `templates/bug-report.md` or the duplicate check. Its screenshots are the two of step 3, "Screenshots of a bug".
@@ -94,11 +94,11 @@ a plan, not a mode. The one exception is the production question of this read-on
 ## 2. The one confirmation
 
 **First, production.** When the request does not say production and the host name does not say `prod` or `production` (step 1, item 5), ask **no** separate question: the confirmation shows
-`production: no (as chosen in the request)`, and the user's `yes` covers it. In the other cases ask: "Is this a production environment?". If the user says yes, two separate messages are needed before anything else: first the user confirms that it is
+`production: no (as chosen in the request)`, and the user's `yes` covers it. In the other cases ask "Is <the address> a production environment?", ending with the answer line `` `Answer yes, no or not sure.` `` (rule 14). If the user says yes, two separate messages are needed before anything else: first the user confirms that it is
 production, then (in a new message) that the exploration, which is read-only, may run against it. Wait for each. No file is written for them. If the user says no, go on.
 
 **Then show the confirmation, once, in one message.** Fill it from the real values; do not shorten what it says it will not do. The details go in a code block, and **the question goes after the
-block, outside it, as plain bold text**: a code block is shown in one colour, so a question inside it is easy to miss. Put the name of the request in the first line, after its number (it is data,
+block, outside it, as the answer line in inline code (rule 14)**: a code block is shown in one colour, so a question inside it is easy to miss. Put the name of the request in the first line, after its number (it is data,
 shown as written), and leave ` · <name>` out when the request has none:
 
 ```
@@ -126,7 +126,9 @@ Leave the `Checks:` line out when the request chose none. When `check` printed `
 Fill the `Git:` line from what `check` printed (`checkout:`, `tests-dir:` and `branch:`, with the request number). When **no** spec file will be made (the request did not ask for them, there is no
 profile, or `check` said `mode: off` or failed), the line is instead `Git:           Not made: spec files (<the reason, in a few words>)`.
 
-**Reply `yes` to go ahead.** Anything else means no. The user's `yes` also confirms the `Git:` line: it is the only thing that lets step 5b write a branch, and a request never does.
+`Reply yes to go ahead. Anything else means no.`
+
+The user's `yes` also confirms the `Git:` line: it is the only thing that lets step 5b write a branch, and a request never does.
 
 Wait for the user's explicit "yes" in a **new message**. Anything else means no. If the user wants something changed (fewer pages, no bug reports), change it and show it again. After a
 yes, ask nothing more unless a stop condition in step 3 comes up. If the answer is not a yes, explore nothing: go to step 7.

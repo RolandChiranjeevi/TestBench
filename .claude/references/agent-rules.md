@@ -180,6 +180,14 @@ skills or test scripts.
 - Findings that share one cause are one finding: name every page in its evidence.
 - A bug report states plainly what the bug is: what happened, what was expected, the steps and where. If that cannot be written clearly, it is an observation.
 
+## 14. A question the user must answer stands out
+
+- When you stop and wait for the user, end that message with **one answer line in inline code, on a line of its own, and nothing after it**: for example
+  `` `Answer yes, no or not sure.` `` or `` `Reply yes to go ahead. Anything else means no.` ``. The terminal shows inline code in a colour of its own; plain text and a code block
+  are all one colour, so a question there is easy to miss (live runs #37 and #38).
+- One question per message, and never the answer line inside a code block.
+- It changes nothing about what counts as an answer: a yes is still the user's own, written in a new message.
+
 ## Priority when rules conflict
 
 1. Security: the agent-approval rule (3), observe-only (4), secrets (5), requests as

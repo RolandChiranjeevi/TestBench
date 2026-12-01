@@ -44,6 +44,40 @@ class NoClaimedApprovalTests(unittest.TestCase):
         self.assertIn("never approves, rejects, edits or deprecates", text)
 
 
+class QuestionsStandOutTests(unittest.TestCase):
+    """Rule 14 (live runs #37 and #38): a question the agent waits on ends with its answer line in inline code, which the terminal colours, so it is not lost in one-colour text."""
+
+    SKILLS = {
+        "testpilot-request-discover/modes/read.md": ["`` `Answer yes, no or not sure.` ``", "`Reply yes to go ahead. Anything else means no.`"],
+        "testpilot-request-discover/modes/write.md": ["`` `Answer yes, no or not sure.` ``", "`Reply yes to go ahead. Anything else means no.`",
+                                                      "`` `Log in in the browser window, then reply go on. Or reply skip.` ``"],
+        "testpilot-request-loadtest/SKILL.md": ["`` `Answer yes or no.` ``", "`Reply yes to go ahead. Anything else means no.`"],
+        "testpilot-requests/SKILL.md": ["`` `Reply with the number of the request, or none.` ``", "`` `Reply yes to run it. Anything else means no.` ``"],
+    }
+
+    def test_the_rule_says_one_answer_line_in_inline_code_last_and_that_it_changes_no_answer(self):
+        text = rule("14. A question the user must answer stands out")
+        for must in ("end that message with **one answer line in inline code, on a line of its own, and nothing after it**",
+                     "One question per message, and never the answer line inside a code block.",
+                     "a yes is still the user's own, written in a new message."):
+            with self.subTest(must=must):
+                self.assertIn(must, text)
+
+    def test_every_request_skill_reads_rule_14_and_writes_its_questions_that_way(self):
+        for path, lines in self.SKILLS.items():
+            text = (ROOT / "skills" / path).read_text()
+            with self.subTest(skill=path):
+                self.assertRegex(text, r"agent-rules\.md` \((in particular|especially) rules [0-9, ]+ and 14\)")
+                for line in lines:
+                    self.assertIn(line, text)
+
+    def test_the_bold_question_of_before_is_gone_everywhere(self):
+        for path in (ROOT / "skills").rglob("*.md"):
+            with self.subTest(path=str(path.relative_to(ROOT))):
+                self.assertNotIn("**Reply `yes` to go ahead.**", path.read_text())
+                self.assertNotIn("as plain bold text", path.read_text())
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -70,5 +104,5 @@ class HonestReportingTests(unittest.TestCase):
         for name in ("read", "write"):
             text = " ".join((ROOT / "skills" / "testpilot-request-discover" / "modes" / f"{name}.md").read_text().split())
             with self.subTest(skill=name):
-                self.assertIn("12 and 13)", text)
+                self.assertIn("12, 13 and 14)", text)
                 self.assertIn("and with what was **not** verified and why, as rule 12 says", text)
