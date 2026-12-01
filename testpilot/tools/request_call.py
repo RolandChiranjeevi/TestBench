@@ -471,6 +471,8 @@ def precheck(rid, path, read=False, values=0, checks=None):
     """Offline, before Logout: reads the coverage rows the agent has drafted (`## <page>` and then one row per line, as in step 4 of the write skill) and prints what is missing, so that it is seen while the session is still there. Exit 1 if there is a gap, 0 if not. It checks that rows exist and carry action numbers; it cannot tell whether a row is true."""
     root = os.path.realpath(os.path.join("audits", "request-" + rid))
     real = os.path.realpath(path) if path else ""
+    if path and real.startswith(root + os.sep) and real.endswith(".md") and not os.path.lexists(path):  # sauce #37: a refused Write left no file, and the old message sent the agent looking for a path fault
+        return fail(f"there is no file at {path}: write it (if the write was refused, write it again), then run precheck again")
     if not path or os.path.islink(path) or not os.path.isfile(real) or not real.startswith(root + os.sep) or not real.endswith(".md") or not 0 < os.path.getsize(real) <= 400000:
         return fail("the file must be a .md file inside audits/request-" + rid + "/")
     pages, page, scope, in_scope = {}, None, {}, False

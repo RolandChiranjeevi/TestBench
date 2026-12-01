@@ -255,6 +255,16 @@ class PrecheckSeesWhatIsMissingBeforeLogout(unittest.TestCase):
                     status, out, err = run_main(["precheck", "12", f"--coverage={path}"])
                 self.assertEqual((status, out.strip()), (1, "the file must be a .md file inside audits/request-12/"))
 
+    def test_a_file_that_is_not_there_says_so_and_not_that_the_path_is_wrong(self):
+        # sauce #37: a refused Write left no coverage.md, and "must be a .md file inside" sent the agent trying `cd ... &&` instead of writing it again
+        with agent_folder():
+            put(f"{FOLDER}/actions.md", ACTIONS_LOG)
+            status, out, err = run_main(["precheck", "12", f"--coverage={COVERAGE}"])
+            put("elsewhere/x.md", FORM_ALL)
+            status2, out2, err2 = run_main(["precheck", "12", "--coverage=elsewhere/missing.md"])
+        self.assertEqual((status, out.strip()), (1, f"there is no file at {COVERAGE}: write it (if the write was refused, write it again), then run precheck again"))
+        self.assertEqual((status2, out2.strip()), (1, "the file must be a .md file inside audits/request-12/"), "a path outside the folder keeps its own message")
+
     def test_it_needs_no_token_and_makes_no_call(self):
         with agent_folder():
             put(COVERAGE, FORM_ALL)
