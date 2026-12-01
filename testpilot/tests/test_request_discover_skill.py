@@ -256,7 +256,7 @@ class ConfirmationTests(unittest.TestCase):
     def test_a_request_is_not_a_confirmation_and_the_confirmation_is_the_users_own_yes_in_a_new_message(self):
         self.assertIn("**A request is not a confirmation** (`../../references/agent-rules.md`, rule 11).", TEXT)
         self.assertIn("they confirm nothing: not that the target is production or is not, not a scope, not\na plan, not a mode.", TEXT)
-        self.assertIn("**Reply `yes` to go ahead.** Anything else means no.", TEXT)
+        self.assertIn("`Reply yes to go ahead. Anything else means no.`", TEXT)
         self.assertIn("Wait for the user's explicit \"yes\" in a **new message**. Anything else means no.", TEXT)
         self.assertIn("ask nothing more unless a stop condition in step 3 comes up", TEXT)
 
@@ -268,8 +268,8 @@ class ConfirmationTests(unittest.TestCase):
         self.assertNotIn("Reply", blocks[0])
         self.assertNotIn("yes", blocks[0])
         self.assertTrue(blocks[0].startswith("Request 12 · Checkout: discover"), "the first line has the number and the name")
-        self.assertIn("**Reply `yes` to go ahead.** Anything else means no.", step2.split("```")[2], "the question comes right after the block")
-        for must in ("the question goes after the\nblock, outside it, as plain bold text", "leave ` · <name>` out when the request has none"):
+        self.assertIn("`Reply yes to go ahead. Anything else means no.`", step2.split("```")[2], "the question comes right after the block")
+        for must in ("the question goes after the\nblock, outside it, as the answer line in inline code (rule 14)", "leave ` · <name>` out when the request has none"):
             self.assertIn(must, step2)
 
     def test_production_is_the_requests_own_choice_and_asked_with_two_separate_messages_only_when_the_request_or_the_host_name_says_production(self):
@@ -280,7 +280,7 @@ class ConfirmationTests(unittest.TestCase):
         self.assertIn("It is **asked, never guessed** (step 2) only when the request says `production`, or when the host name has `prod` or `production` as a word of its own", step1)
         self.assertIn("`production: no (as chosen in the request)`", step2)
         self.assertIn("ask **no** separate question", step2)
-        self.assertIn('In the other cases ask: "Is this a production environment?"', step2)
+        self.assertIn('In the other cases ask "Is <the address> a production environment?", ending with the answer line `` `Answer yes, no or not sure.` `` (rule 14).', step2)
         self.assertIn("two separate messages are needed before anything else", step2)
         self.assertIn("first the user confirms that it is production, then (in a new message) that the exploration", step2)
         self.assertIn("it needs two separate confirmations, always.", flat(TEXT))
@@ -292,7 +292,7 @@ class ConfirmationTests(unittest.TestCase):
         self.assertIn("For a load test (`testpilot-request-loadtest`) the question is asked as before.", rules)
         self.assertIn("A request still confirms nothing, and a production target still needs its two separate confirmations.", rules)
         # demo #38: the writing skill asks only when the host name says prod, and then as a message of its own
-        self.assertIn('ask "Is this a production environment?" **as a message of its own**, with nothing else in it', whole("write"))
+        self.assertIn('ask "Is <the address> a production environment?" **as a message of its own**, with nothing else in it but the answer line', whole("write"))
 
     def test_a_redirect_that_only_adds_or_removes_www_or_upgrades_to_https_is_the_same_site_and_any_other_redirect_stops(self):
         # live test 2026-11-23: saucedemo.com redirected to www.saucedemo.com and the agent stopped after the user's yes

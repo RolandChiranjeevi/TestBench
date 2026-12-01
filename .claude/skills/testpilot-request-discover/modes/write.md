@@ -11,7 +11,7 @@ Input: the number of a discover request that `/testpilot-requests` has **taken**
 Paths in this file are relative to the skill's folder (`SKILL.md`, "Paths"). Before starting, read:
 - `modes/read.md` (its steps 4 to 6 and its limits apply here too, with the differences below)
 - `../testpilot/SKILL.md` (the boundaries: the agent proposes, people decide)
-- `../../references/agent-rules.md` (in particular rules 1, 4, 5, 6, 10, 11, 12 and 13)
+- `../../references/agent-rules.md` (in particular rules 1, 4, 5, 6, 10, 11, 12, 13 and 14)
 - `../testpilot-requests/SKILL.md`, steps 2 and 8 (the helper, the token, giving a request back)
 - `../bug-reporting/SKILL.md` and `../test-planning/SKILL.md` (**always**, whatever the request's options say: the plan follows the test-planning rules and every bug proposal follows the bug-reporting rules; they are not choices)
   - Every bug report is written as `../bug-reporting/templates/discover-bug.md` says, as in `modes/read.md` step 4.
@@ -95,12 +95,12 @@ The address, the environment, the name and the note of the request, and what a p
 ## 2. The one confirmation
 
 **First, production.** When the host name does not say `prod` or `production` (step 1, item 5), ask **no** separate question: the confirmation shows `production: no (as chosen in the request)`, and the user's `yes` covers it.
-When it does, ask "Is this a production environment?" **as a message of its own**, with nothing else in it, and wait for the answer: **never put the confirmation in the same message**, because one `yes` would then answer both (demo run #38).
+When it does, ask "Is <the address> a production environment?" **as a message of its own**, with nothing else in it but the answer line `` `Answer yes, no or not sure.` `` (rule 14), and wait for the answer: **never put the confirmation in the same message**, because one `yes` would then answer both (demo run #38).
 If the user says yes, or is not sure, **stop**: this skill does not act on a production address. Say that the read-only discover can
 look at it (`modes/read.md`, with its two separate confirmations for production), and go to step 7. Nothing is written. If the user says no, go on.
 
 **Then show the confirmation, once, in one message.** Fill it from the real values; do not shorten what it says it will not do. The details go in a code block, and **the question goes after the
-block, outside it, as plain bold text**: a code block is shown in one colour, so a question inside it is easy to miss. Put the name of the request in the first line, after its number (it is data,
+block, outside it, as the answer line in inline code (rule 14)**: a code block is shown in one colour, so a question inside it is easy to miss. Put the name of the request in the first line, after its number (it is data,
 shown as written), and leave ` · <name>` out when the request has none:
 
 ```
@@ -141,7 +141,9 @@ Fill the `Depth:`, `Looking at:` and `Limits:` lines with the numbers of the req
 Fill the `Git:` line from what `check` printed (`checkout:`, `tests-dir:` and `branch:`, with the request number). When **no** spec file will be made (the request did not ask for them, or `check` said
 `mode: off` or failed), the line is instead `Git:           Not made: spec files (<the reason, in a few words>)`.
 
-**Reply `yes` to go ahead.** Anything else means no. The user's `yes` also confirms the `Git:` line: it is the only thing that lets step 5b write a branch, and a request never does.
+`Reply yes to go ahead. Anything else means no.`
+
+The user's `yes` also confirms the `Git:` line: it is the only thing that lets step 5b write a branch, and a request never does.
 
 Wait for the user's explicit "yes" in a **new message**. Anything else means no. If the user wants something changed (fewer pages, fewer actions, no bug reports), change it and show it again. After a
 yes, ask nothing more unless a login or a stop condition in step 3 comes up. If the answer is not a yes, do nothing in the browser: go to step 7.
@@ -164,7 +166,7 @@ Use the available Playwright MCP browser tools, and **only** these (**never** wi
 - **Login.** Open the address first (a navigation and a snapshot are not actions). If it shows a login, or sends you to one, and neither the confirmation nor the user's reply said that they are
   logged in or that you should skip it, **stop once, before any action**, so that the user can log in at the start and then leave. If the address shows no login and you meet one later (an account
   page that redirects to a login), stop **once** then. Say what you found, ask the user to **log in themselves in the browser window**, with an
-  account they can lose or reset, and to tell you to go on in a new message, or to say "skip". If they skip, note the area as a coverage gap and carry on. Stop for this **once**, not at every
+  account they can lose or reset, and to tell you to go on in a new message, or to say "skip"; end with `` `Log in in the browser window, then reply go on. Or reply skip.` `` (rule 14). If they skip, note the area as a coverage gap and carry on. Stop for this **once**, not at every
   login you meet. If the user logs in, open a page that needs it (the account page, for example) to see that it worked before you rely on it. Never ask for, read, type or look for a
   password, a token or a cookie. After the login you act as that account: it may see and change what it may see and change.
 - **Made-up data.** A name such as "Test Person", an address such as `test+12@example.com` (the reserved domain `example.com`, which delivers nowhere), a short text such as "TestPilot test".
