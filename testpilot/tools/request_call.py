@@ -145,14 +145,28 @@ def mark(q, permission):
         json.dump({"request": q["id"], "kind": q["kind"], "mode": mode, "folder": os.path.abspath(folder) if folder else None, "markedAt": time.time(), "session": session}, f)
 
 
+BROWSER_OUTPUT = os.path.join(os.path.expanduser("~"), ".testpilot", "browser-output")  # the plugin's browser writes its own snapshots here (testpilot/tools/browser.py)
+
+
 def unmark(rid):
-    """Takes the marker away when this request is released or completed (another request's marker stays)."""
+    """Takes the marker away when this request is released or completed (another request's marker stays), and with it the browser's own files of the run."""
     path = os.path.join(CONFIG, "active.json") if CONFIG else None
     try:
         if path and str(json.load(open(path)).get("request")) == str(rid):
             os.remove(path)
+            empty_browser_output()
     except (OSError, ValueError, AttributeError):
         pass
+
+
+def empty_browser_output():
+    """Sauce #39: the browser saved every page snapshot by itself, and 54 of 990 held a demo password or key. They are for reading during the run, so they go when the request ends."""
+    if not os.path.isdir(BROWSER_OUTPUT) or os.path.islink(BROWSER_OUTPUT):
+        return
+    for name in os.listdir(BROWSER_OUTPUT):
+        f = os.path.join(BROWSER_OUTPUT, name)
+        if os.path.isfile(f) or os.path.islink(f):
+            os.remove(f)
 
 
 def read_send_file(path, rid, top):
