@@ -21,8 +21,9 @@ left out because it is obvious.
   Fix each one, run it again, and hand in only when it prints no `GAP`.
 - **Hand it in** (step 5), as findings:
   - one `coverage_gap` for each row that is `not run`, `blocked` or `not in this mode`, whose `description` says the id, what it is, the status and the reason;
-  - one `observation` with severity `info`, title `Scope: <the host of the address>`, key `scope:<host>` (the host in lower case, a `:` as `-`, so `127.0.0.1:4310` is `scope:127.0.0.1-4310`), whose
-    `evidence` is every row as you wrote it (an observation has no `description`: TestBench refuses it). Over 4000 characters, the rest goes in a second one, `Scope: <host> (2)` with key `scope:<host>:2`.
+  - one `observation` with severity `info`, title `Scope: <the host of the address>`, key `scope:<host>:r<request number>` (the host in lower case, a `:` as `-`, so `127.0.0.1:4310` in request 40 is
+    `scope:127.0.0.1-4310:r40`; the request number makes it this run's own, since a key used before is dropped as seen again), whose `evidence` is every row as you wrote it (an
+    observation has no `description`: TestBench refuses it). Over 4000 characters, the rest goes in a second one, `Scope: <host> (2)` with key `scope:<host>:r<request number>-2`.
 - **Say it in the report** (step 6): how many rows have each status, and then, by name, every row that is `not run`, `blocked`, `not chosen`, `not in this mode` or `not possible`.
 
 | id | check | read | write | what it is |

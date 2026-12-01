@@ -201,9 +201,13 @@ class ScopeTests(unittest.TestCase):
 
     def test_it_is_handed_in_as_coverage_gaps_and_one_scope_observation_with_a_key(self):
         self.assertIn("one `coverage_gap` for each row that is `not run`, `blocked` or `not in this mode`", self.SCOPE)
-        self.assertIn("title `Scope: <the host of the address>`, key `scope:<host>`", self.SCOPE)
-        self.assertRegex("scope:127.0.0.1-4310", r"^[a-z0-9][a-z0-9._-]{0,60}(:[a-z0-9][a-z0-9._-]{0,60}){1,2}$", "the example key passes TestBench's key rule (server/agentdedupe.ts)")
-        self.assertIn("`scope:<host>`", (ROOT / ".claude" / "references" / "finding-keys.md").read_text())
+        self.assertIn("title `Scope: <the host of the address>`, key `scope:<host>:r<request number>`", self.SCOPE)
+        # demo #40: with `scope:<host>` every run after the first was dropped as seen again, and the agent made up `:25` and `:26` to get past it
+        self.assertIn("`scope:127.0.0.1-4310:r40`", self.SCOPE)
+        self.assertNotIn("key `scope:<host>:2`", self.SCOPE)
+        for key in ("scope:127.0.0.1-4310:r40", "scope:127.0.0.1-4310:r40-2"):
+            self.assertRegex(key, r"^[a-z0-9][a-z0-9._-]{0,60}(:[a-z0-9][a-z0-9._-]{0,60}){1,2}$", "the example key passes TestBench's key rule (server/agentdedupe.ts)")
+        self.assertIn("`scope:<host>:r<request number>`", (ROOT / ".claude" / "references" / "finding-keys.md").read_text())
         # körning 6b (#27): scope.md said `description`, TestBench refused the observation, and the agent had to send it again
         self.assertIn("`evidence` is every row as you wrote it (an observation has no `description`", self.SCOPE)
         self.assertNotIn("`description` is every row", self.SCOPE)
