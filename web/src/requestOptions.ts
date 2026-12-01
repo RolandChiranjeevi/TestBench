@@ -79,10 +79,23 @@ export function optionsProblem(o: RequestOptions): string | null {
   return null;
 }
 
+const label = <T extends string>(all: readonly { value: T; label: string }[], v: T) => all.find((a) => a.value === v)?.label ?? v;
+const list = <T extends string>(all: readonly { value: T; label: string }[], vs: readonly T[]) => vs.map((v) => label(all, v).toLowerCase()).join(", ");
+
+/** What is sent. The git choice only means something with spec files, so without them it is off (run #40: a request without specs said "preselected local"). */
+export const forRequest = (o: RequestOptions): RequestOptions => (o.deliverables.includes("specs") ? o : { ...o, gitMode: "off" });
+
+/** The line under "More choices" in the dialog: what is behind it, as it is chosen now. */
+export function moreSummary(o: RequestOptions, note: string): string {
+  const deliver = o.deliverables.length ? list(DELIVERABLES, o.deliverables) : "nothing to deliver";
+  const git = o.deliverables.includes("specs") ? ` (${label(GIT_MODES, o.gitMode).toLowerCase()})` : "";
+  const sizes = o.viewports.length ? list(VIEWPORTS, o.viewports) : "no screen size";
+  const checks = o.checks.length ? `${o.checks.length} ${o.checks.length === 1 ? "check" : "checks"}` : "no extra checks";
+  return `${deliver}${git} · ${sizes} · ${checks} · ${note.trim() ? "a note" : "no note"}`;
+}
+
 /** The choices on one line, for the request card. */
 export function optionsSummary(o: RequestOptions): string {
-  const label = <T extends string>(all: readonly { value: T; label: string }[], v: T) => all.find((a) => a.value === v)?.label ?? v;
-  const list = <T extends string>(all: readonly { value: T; label: string }[], vs: readonly T[]) => vs.map((v) => label(all, v).toLowerCase()).join(", ");
   return [label(TARGET_MODES, o.targetMode), label(GIT_MODES, o.gitMode), list(DELIVERABLES, o.deliverables), list(VIEWPORTS, o.viewports), ...(o.checks.length ? [`checks: ${list(CHECKS, o.checks)}`] : []), `depth: ${label(DEPTHS, o.depth).toLowerCase()}`, ...(o.production ? ["production"] : [])].join(" · ");
 }
 
