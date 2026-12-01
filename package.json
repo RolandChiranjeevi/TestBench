@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.9",
-    "@fastify/static": "^10.1.12",
+    "@fastify/static": "^11.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@tanstack/react-query": "^5.108.2",
     "better-sqlite3": "^13.2.0",
