@@ -35,7 +35,9 @@ after(() => {
 });
 
 async function tool(...args: string[]) {
-  await run("python3", ["-I", TOOL, "run", "--request", "7", "--base-url", base, ...args], { cwd: work, timeout: 60_000 });
+  // HOME is the work folder: the tool reads ~/.testpilot/ when the folder it starts in has none (plugin P1), so on a computer with a real ~/.testpilot/ it wrote there and this test
+  // looked for its file in the wrong place (UI round 2026-12-01).
+  await run("python3", ["-I", TOOL, "run", "--request", "7", "--base-url", base, ...args], { cwd: work, timeout: 60_000, env: { ...process.env, HOME: work } });
   return JSON.parse(readFileSync(join(work, "audits", "request-7", "loadtest.json"), "utf8")) as unknown;
 }
 
