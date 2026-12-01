@@ -173,6 +173,22 @@ class HelperMarks(unittest.TestCase):
         self.rc.unmark(30)
         self.assertFalse(Path(".testpilot/active.json").exists())
 
+    def test_the_browsers_own_files_go_when_the_request_ends_and_only_then(self):
+        # sauce #39: 990 snapshots stayed in ~/.playwright-mcp/, 54 with a demo password or key
+        out = Path(self.tmp.name) / "browser-output"
+        (out / "sub").mkdir(parents=True)
+        (out / "page-1.yml").write_text("password: x")
+        old = self.rc.BROWSER_OUTPUT
+        self.rc.BROWSER_OUTPUT = str(out)
+        try:
+            self.rc.mark({"id": 30, "kind": "discover", "claimedAt": "2026-11-30T09:32:56Z", "options": {}}, "full")
+            self.rc.unmark(31)
+            self.assertTrue((out / "page-1.yml").exists(), "another request's end leaves them")
+            self.rc.unmark(30)
+            self.assertEqual(sorted(p.name for p in out.iterdir()), ["sub"], "files go, a folder stays")
+        finally:
+            self.rc.BROWSER_OUTPUT = old
+
     def test_an_old_session_note_is_not_used(self):
         Path(".testpilot/claiming.json").write_text(json.dumps({"session": SESSION, "at": time.time() - 3600}))
         self.rc.mark({"id": 30, "kind": "loadtest", "claimedAt": "2026-11-30T09:32:56Z"}, "full")
