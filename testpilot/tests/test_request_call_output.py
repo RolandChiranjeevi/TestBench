@@ -380,6 +380,14 @@ class PrecheckGuardsOfTheWriteMode(unittest.TestCase):
         status, gaps = self.gaps(self.swap("spaces, emoji, <> and a line break refused", "spaces, emoji, <> and a line break not accepted"))
         self.assertEqual((status, gaps), (0, []), "not accepted is refused")
 
+    def test_a_free_text_field_may_take_any_text(self):
+        # demo #38: the Contact page's Message box took <>, an emoji and a line break, which is right for a message, and the guard asked for a bug
+        row = "Message | wrong-kind | tried | actions 2, 3 | spaces, emoji, <> and a line break accepted"
+        status, gaps = self.gaps(self.swap("Name | wrong-kind | tried | actions 2, 3 | spaces, emoji, <> and a line break refused", row))
+        self.assertTrue(any("is a bug, never an observation" in g for g in gaps), gaps)
+        status, gaps = self.gaps(self.swap("Name | wrong-kind | tried | actions 2, 3 | spaces, emoji, <> and a line break refused", row + " (free text)"))
+        self.assertEqual((status, gaps), (0, []))
+
     def test_amounts_count_their_carts_and_five_are_asked_for(self):
         log = ACTIONS_LOG + "9. /checkout.html: read the total\n"
         for text, gap in (("every cart added up", "does not say how many carts"), ("carts: 3, all exact", "3 carts, and step 3 asks for five"), ("carts: 5, all exact", None), ("carts: 3 of 3, the shop has three items", None)):

@@ -101,7 +101,10 @@ class WhenItIsUsedTests(unittest.TestCase):
 
     def test_it_never_acts_on_a_production_address_and_asks_before_anything_else(self):
         step2 = flat(section("2. The one confirmation"))
-        self.assertIn('Ask: "Is this a production environment?". If the user says yes, or is not sure, **stop**: this skill does not act on a production address.', step2)
+        self.assertIn("If the user says yes, or is not sure, **stop**: this skill does not act on a production address.", step2)
+        # demo #38: two questions in one message made one "yes" answer both, and the first was lost in the long text
+        self.assertIn("ask **no** separate question: the confirmation shows `production: no (as chosen in the request)`", step2)
+        self.assertIn("**as a message of its own**, with nothing else in it, and wait for the answer: **never put the confirmation in the same message**", step2)
         self.assertLess(step2.index("**First, production.**"), step2.index("**Then show the confirmation"))
         self.assertIn("Act on a production address, ever", TEXT)
         self.assertIn("| Is the target production? | **stays, and a yes ends this skill** (step 2): it never acts on production |", TEXT)
@@ -240,8 +243,19 @@ class ActingRulesTests(unittest.TestCase):
 
     def test_the_confirmation_names_only_whether_it_is_production_because_a_discover_has_no_environment_field(self):
         block = flat(section("2. The one confirmation"))
-        self.assertIn("Target: https://staging.example.com/ (production: no)", block)
+        self.assertIn("Target: https://staging.example.com/ (production: no, as chosen in the request)", block)
         self.assertNotIn("(environment: staging", block)
+
+    def test_a_form_that_sends_a_message_to_people_is_sent_at_most_twice(self):
+        # demo #38: the wrong-kind values sent the contact form 12 times; on a real site that is 12 messages in someone's inbox
+        step3 = self.step3()
+        self.assertIn("**A form that sends a message to people** (contact, feedback, support, a comment others read) is sent **at most twice** in a run", step3)
+        self.assertIn("`not tried · not allowed: a message form is sent at most twice`", step3)
+        self.assertIn("A **free-text field** (a message, a comment, a description, a note) takes any text", step3)
+
+    def test_the_api_probe_example_repeats_path_before_each_path(self):
+        api = flat((ROOT / ".claude/skills/testpilot-request-discover/checks/api.md").read_text())
+        self.assertIn("--path GET:/api/products --path POST:/api/draft`, with `--path` before **each** path", api)
 
     def test_a_form_is_tried_as_often_as_it_needs_not_twice(self):
         step3 = self.step3()
