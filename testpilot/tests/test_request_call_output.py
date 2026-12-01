@@ -172,7 +172,7 @@ def rows(*lines):
 FORM_ALL = rows(
     "## /form.html",
     "Name | empty | tried | actions 1 | required message seen",
-    "Name | wrong-kind | tried | actions 2, 3 | emoji accepted",
+    "Name | wrong-kind | tried | actions 2, 3 | spaces, emoji, <> and a line break refused",
     "Name | too-long | tried | actions 4 | 300 letters accepted",
     "Name | boundary | tried | actions 5 | one letter accepted",
     "Email | format | tried | actions 6 | no @ refused",
@@ -241,7 +241,7 @@ class PrecheckSeesWhatIsMissingBeforeLogout(unittest.TestCase):
                 self.assertTrue(any(l.startswith("GAP /form.html | Form | enter: not tried") for l in lines), lines)
 
     def test_a_reason_that_says_why_it_could_not_be_done_is_still_not_a_gap(self):
-        for why in ("a CAPTCHA", "another origin (x.com): not followed", "no PDF renderer here", "the session had ended on its own"):
+        for why in ("a CAPTCHA", "another origin (x.com): not followed", "a tool is missing: no PDF renderer here", "the session had ended on its own"):
             with self.subTest(why=why):
                 left = FORM_ALL.replace(f"Form {DOT} enter {DOT} tried {DOT} actions 7 {DOT} Enter sent it", f"Form {DOT} enter {DOT} not tried {DOT} {why}")
                 status, lines = self.check(left)
@@ -338,6 +338,69 @@ class TheHelperIsTerminalSafeOnItsOwnLines(unittest.TestCase):
                 status, out, err = run_main(["findings", "12", f"--findings={FOLDER}/findings-1.json"], send=answer(409, {"error": nasty(rng, 40)}))
             self.assertEqual(status, 1)
             self.assertTrue(printable_only(out + err), f"round {i}: {out!r}")
+
+
+class PrecheckGuardsOfTheWriteMode(unittest.TestCase):
+    """S5b: what sauce #35 (2026-12-01) got past precheck is now a GAP: a wrong-kind row that never tried only spaces, `<` accepted as an observation, three carts, a soft not-tried reason."""
+
+    def check(self, coverage, log=ACTIONS_LOG):
+        return PrecheckSeesWhatIsMissingBeforeLogout.check(self, coverage, log=log)
+
+    def swap(self, old, new):
+        assert FORM_ALL.count(old.replace(" | ", f" {DOT} ")) == 1, old
+        return FORM_ALL.replace(old.replace(" | ", f" {DOT} "), new.replace(" | ", f" {DOT} "))
+
+    def gaps(self, coverage, log=ACTIONS_LOG):
+        status, lines = self.check(coverage, log=log)
+        return status, [l for l in lines if l.startswith("GAP")]
+
+    def test_a_wrong_kind_row_names_spaces_emoji_angle_brackets_and_a_line_break(self):
+        status, gaps = self.gaps(self.swap("spaces, emoji, <> and a line break refused", "emoji and <> refused"))
+        self.assertEqual(status, 1)
+        self.assertEqual(gaps, ["GAP /form.html | Name | wrong-kind: does not say what happened with: spaces, line break (every wrong-kind row names spaces, emoji, <>, line break)"])
+
+    def test_only_spaces_an_emoji_angle_brackets_or_a_line_break_accepted_is_a_bug_and_never_an_observation(self):
+        for text in ("spaces, <> and a line break refused, an emoji accepted (observation)", "spaces, emoji and a line break refused; HTML-like text accepted"):
+            with self.subTest(text=text):
+                status, gaps = self.gaps(self.swap("tried | actions 2, 3 | spaces, emoji, <> and a line break refused", "issue | actions 2, 3 | " + text))
+                self.assertEqual(status, 1)
+                self.assertTrue(any("is a bug, never an observation" in g for g in gaps), gaps)
+        status, gaps = self.gaps(self.swap("tried | actions 2, 3 | spaces, emoji, <> and a line break refused", "issue | actions 2, 3 | spaces, <> and a line break refused, an emoji accepted (bug)"))
+        self.assertEqual((status, gaps), (0, []))
+        status, gaps = self.gaps(self.swap("spaces, emoji, <> and a line break refused", "spaces, emoji, <> and a line break not accepted"))
+        self.assertEqual((status, gaps), (0, []), "not accepted is refused")
+
+    def test_amounts_count_their_carts_and_five_are_asked_for(self):
+        log = ACTIONS_LOG + "9. /checkout.html: read the total\n"
+        for text, gap in (("every cart added up", "does not say how many carts"), ("carts: 3, all exact", "3 carts, and step 3 asks for five"), ("carts: 5, all exact", None), ("carts: 3 of 3, the shop has three items", None)):
+            with self.subTest(text=text):
+                status, gaps = self.gaps(FORM_ALL + rows("## /checkout.html", f"Overview | amounts | tried | actions 9 | {text}"), log=log)
+                self.assertEqual(bool(gaps), bool(gap), gaps)
+                if gap:
+                    self.assertIn(gap, gaps[0])
+
+    def test_a_not_tried_row_needs_one_of_the_hard_reasons_and_a_limit_only_once_it_is_reached(self):
+        for why, ok in (("not tried", False), ("no format rule is visible for a name", False), ("before the session limit of this run", False), ("action limit: 73 of 250", False),
+                        ("does not apply: a name has no format", True), ("a password field: only the one made-up wrong password is typed", True), ("action limit: 250 of 250", True)):
+            with self.subTest(why=why):
+                status, gaps = self.gaps(self.swap("Email | format | tried | actions 6 | no @ refused", "Email | format | not tried | " + why))
+                self.assertEqual(status == 0, ok, gaps)
+
+    def test_the_guards_are_for_the_write_mode_only(self):
+        with agent_folder():
+            put(COVERAGE, rows("## /form.html", *(f"Name | {c} | not tried | not tried" for c in request_call.READ_FIELD_CLASSES)))
+            status, out, err = run_main(["precheck", "12", f"--coverage={COVERAGE}", "--read"])
+        self.assertNotIn("hard reasons", out)
+
+    def test_sauce_35_would_have_been_told_about_the_spaces_the_carts_and_the_bracket(self):
+        status, gaps = self.gaps((Path(__file__).parent / "fixtures" / "sauce-35-coverage.md").read_text())
+        self.assertEqual(status, 1)
+        joined = "\n".join(gaps)
+        self.assertIn("First Name | wrong-kind: does not say what happened with: spaces, emoji, line break", joined)
+        self.assertIn("First Name | wrong-kind: only spaces, an emoji, < or > or a line break accepted is a bug", joined)
+        self.assertIn("Overview | amounts: does not say how many carts", joined)
+        self.assertIn("Last Name | boundary: not tried, and \"not tried\" is not one of the hard reasons", joined)
+        self.assertFalse(any("Menu About" in g or "Password" in g for g in gaps), "another origin and a password field stay hard reasons")
 
 
 class TheContractInTheDocs(unittest.TestCase):

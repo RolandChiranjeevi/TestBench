@@ -419,6 +419,9 @@ def show(data, code, action, rid, tag=None, permission=None):
 FIELD_CLASSES = ("empty", "wrong-kind", "too-long", "boundary", "format", "enter")
 READ_FIELD_CLASSES = ("empty", "wrong-kind", "too-long", "boundary", "format", "emoji")  # the read-only discover never presses Enter, and tries emoji instead (step 3, "Form fields")  # a page with a row of any of these takes input, and needs a row for all of them
 ROW_STATUS = ("tried", "issue", "not tried")
+WRONG_KIND_VALUES = {"spaces": r"\bspaces?\b", "emoji": r"\bemoji", "<>": r"<|>|\bhtml", "line break": r"line ?break|new ?line"}  # S5b: the values every wrong-kind row names (sauce #35 never tried only spaces)
+NO_ASSUMPTION = re.compile(r"(\bspaces?\b|\bemoji|<|>|\bhtml|line ?break|new ?line)[^.;]*(?<!not )(?<!never )\baccept|(?<!not )(?<!never )\baccept[^.;]*(\bspaces?\b|\bemoji|<|>|\bhtml|line ?break|new ?line)", re.I)  # shortcut: one clause at a time; a row that mixes values in one clause is read as accepting them
+HARD_REASON = re.compile(r"another origin|a secret|password field|card or bank number|card number|bank number|identity number|file field|captcha|the session had ended|does not apply|not allowed:|a tool is missing|limit: \d+ of \d+", re.I)  # S5b, write mode: a not tried row needs one of these
 SOFT_REASON = re.compile(r"not reached|did not reach|didn'?t reach|did not get to|ran out|no time|skipped|left out|forgot|not got to|not looked at|did not look at|didn'?t look at|never looked at|not checked|not examined|not covered|not tried yet", re.I)  # shortcut: words only, a reason can still be soft in other words; the person reads the LEFT lines
 
 
@@ -523,6 +526,24 @@ def precheck(rid, path, read=False, values=0, checks=None):
                     gaps.append(f"GAP {p} | {r[0][:50]} | {r[1][:30]}: gives the browser call limit as the reason but not the count (\"browser call limit: 400 of 400\")")
                 elif int(m.group(1)) < int(m.group(2)):
                     gaps.append(f"GAP {p} | {r[0][:50]} | {r[1][:30]}: {m.group(1)} of {m.group(2)} browser calls is not the limit: go on")
+            if not read:  # S5b: guards instead of text, from sauce #35 (3 carts, no "only spaces", "<" accepted as an observation, "not tried · not tried")
+                where = f"GAP {p} | {r[0][:50]} | {r[1][:30]}"
+                if "wrong-kind" in classes and status != "not tried":
+                    missing = [v for v, rx in WRONG_KIND_VALUES.items() if not re.search(rx, why, re.I)]
+                    if missing:
+                        gaps.append(f"{where}: does not say what happened with: {', '.join(missing)} (every wrong-kind row names spaces, emoji, <>, line break)")
+                if {"wrong-kind", "empty"} & set(classes) and NO_ASSUMPTION.search(why) and "(bug)" not in why:
+                    gaps.append(f"{where}: only spaces, an emoji, < or > or a line break accepted is a bug, never an observation (step 3): write the bug report and mark the row issue with (bug)")
+                if "amounts" in classes and status != "not tried":
+                    c = re.search(r"carts: (\d+)(?: of (\d+))?", why)
+                    if not c:
+                        gaps.append(f"{where}: does not say how many carts (\"carts: 5\")")
+                    elif int(c.group(1)) < (min(5, int(c.group(2))) if c.group(2) else 5):
+                        gaps.append(f"{where}: {c.group(1)} carts, and step 3 asks for five different ones (\"carts: 3 of 3\" only when the shop has no more)")
+                if r[2] == "not tried" and not HARD_REASON.search(why):  # only a row written as not tried: one downgraded above already has its gap
+                    gaps.append(f"{where}: not tried, and \"{why[:60]}\" is not one of the hard reasons (another origin, a secret, a password field, a card or bank number, a CAPTCHA, the session had ended, does not apply: <why>, not allowed: <which rule>, a tool is missing, limit: N of N)")
+                elif r[2] == "not tried" and re.search(r"\blimit\b", why, re.I) and not at_limit:
+                    gaps.append(f"{where}: a limit is a reason only once it is reached, with its count (\"action limit: 250 of 250\")")
             if status == "not tried" and SOFT_REASON.search(" ".join(r[3:])):
                 gaps.append(f"GAP {p} | {r[0][:50]} | {r[1][:30]}: not tried, and \"{' '.join(r[3:])[:60]}\" is not a hard reason. Do it now, or give a hard one (a secret, another origin, a card number, a CAPTCHA, a limit of the request)")
             counts[status] += 1
