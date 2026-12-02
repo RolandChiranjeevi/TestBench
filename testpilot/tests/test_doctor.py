@@ -312,5 +312,29 @@ class Documented(unittest.TestCase):
             self.assertFalse([r for r in b["allow"] if "doctor" in r], "the agent does not run doctor: the person does")
 
 
+
+class Certificates(unittest.TestCase):
+    """Live run #42: without certificates mode pr cannot reach GitHub. doctor says so, offline, and only when pr is allowed."""
+
+    def paths(self, cafile=None, capath=None):
+        return mock.patch.object(doctor.ssl, "get_default_verify_paths", return_value=mock.Mock(cafile=cafile, capath=capath))
+
+    def test_no_certificates_is_a_fail_that_says_what_to_run(self):
+        with self.paths(cafile="/nowhere/cert.pem"):
+            (status, text), = doctor.certificates()
+        self.assertEqual(status, "fail")
+        self.assertIn("Install Certificates.command", text)
+
+    def test_a_certificate_file_is_ok(self):
+        with tempfile.NamedTemporaryFile() as f, self.paths(cafile=f.name):
+            self.assertEqual(doctor.certificates()[0][0], "ok")
+
+    def test_it_is_checked_only_when_pr_is_allowed(self):
+        ctx = {"rules": {"repo": "acme/shop"}, "ceiling": "local"}
+        with self.paths(cafile="/nowhere/cert.pem"):
+            for pr_ok, lines in ((False, 1), (True, 2)):
+                with self.subTest(pr_ok=pr_ok), mock.patch.object(doctor.spec_git, "inspect", return_value={**ctx, "pr_ok": pr_ok}):
+                    self.assertEqual(len(doctor.git_mode()), lines)
+
 if __name__ == "__main__":
     unittest.main()

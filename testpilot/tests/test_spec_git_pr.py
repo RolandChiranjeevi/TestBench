@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 from unittest import mock
@@ -304,6 +305,26 @@ class PushIsAnActionOfTheCommandLine(unittest.TestCase):
         before = {("rev-parse",), ("show",), ("ls-tree",), ("remote", "get-url"), ("worktree", "add"), ("worktree", "remove"), ("worktree", "prune"), ("add",), ("commit",), ("update-ref",)}
         self.assertEqual(spec_git.GIT_OK - before, {("rev-list",), ("diff",), ("push",)})
 
+
+
+class NetworkFailureSaysWhy(unittest.TestCase):
+    """Live run #42: the push said only "URLError". The reason the network gave is shown (never the header), with a hint when Python has no certificates."""
+
+    def failed(self, err):
+        with mock.patch.object(urllib.request, "urlopen", side_effect=err), self.assertRaises(spec_git.Stop) as c:
+            spec_git.api("GET", "/repos/acme/shop", TOKEN)
+        self.assertNotIn(TOKEN, c.exception.reason)
+        return c.exception.reason
+
+    def test_missing_certificates_show_the_reason_and_what_to_run(self):
+        why = self.failed(urllib.error.URLError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate"))
+        self.assertIn("(URLError: [SSL: CERTIFICATE_VERIFY_FAILED]", why)
+        self.assertIn("Install Certificates.command", why)
+
+    def test_another_failure_shows_its_reason_and_no_hint(self):
+        why = self.failed(urllib.error.URLError("timed out"))
+        self.assertIn("(URLError: timed out)", why)
+        self.assertNotIn("Certificates", why)
 
 if __name__ == "__main__":
     unittest.main()

@@ -134,6 +134,7 @@ Nothing is written if even one spec is refused. The agent corrects the refused s
 | `must be exactly one commit on top of origin/…`, `is not a new spec file in the places the rules allow` | Only the branch `write` made is pushed: one commit, new spec files only |
 | `is already on GitHub`, `GitHub did not confirm the repository` | An existing remote branch is never pushed to, and the repository GitHub answers for must be the one in your profile |
 | `was pushed, but GitHub did not open the pull request` | The branch is on GitHub but the pull request was not made: open it yourself there |
+| `the call to GitHub failed (URLError: [SSL: CERTIFICATE_VERIFY_FAILED] ...)` | The Python that runs the tool has no certificates installed (python.org's Python on a Mac, until you run `Install Certificates.command` in its folder under `/Applications`). `doctor.py` shows it as `certificates` when mode `pr` is allowed. Nothing was pushed |
 
 ## 9. Mode `pr`: push the branch and open a pull request
 

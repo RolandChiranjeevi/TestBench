@@ -18,6 +18,7 @@ Tests: testpilot/tests/test_doctor.py.
 import json
 import os
 import re
+import ssl
 import subprocess
 import sys
 
@@ -135,7 +136,15 @@ def git_mode():
         if "gitMode is off" in s.reason:
             return [say("ok", "git", "git mode is off in the profile: no spec files are made")]
         return [say("warn" if s.off else "fail", "git", s.reason)]
-    return [say("ok", "git", f"the profile, the rules file and origin agree on {ctx['rules']['repo']} (ceiling {ctx['ceiling']})")]
+    return [say("ok", "git", f"the profile, the rules file and origin agree on {ctx['rules']['repo']} (ceiling {ctx['ceiling']})")] + (certificates() if ctx.get("pr_ok") else [])
+
+
+def certificates():
+    """Mode pr reaches GitHub over https: a Python without certificates (python.org's, before 'Install Certificates.command') fails there, as in live run #42. Read offline."""
+    p = ssl.get_default_verify_paths()
+    if (p.cafile and os.path.isfile(p.cafile)) or (p.capath and os.path.isdir(p.capath) and os.listdir(p.capath)):
+        return [say("ok", "certificates", "Python has certificates to check GitHub's, so mode pr can reach it")]
+    return [say("fail", "certificates", "this Python has no certificates installed, so mode pr cannot reach GitHub: run 'Install Certificates.command' in its folder under /Applications")]
 
 
 def git(*args):

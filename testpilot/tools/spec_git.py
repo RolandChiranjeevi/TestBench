@@ -387,8 +387,10 @@ def api(method, path, token, body=None):
             return e.code, json.loads(e.read(200000) or b"{}")
         except ValueError:
             return e.code, {}
-    except (OSError, ValueError) as e:  # nothing here may carry the header: only the kind of failure
-        raise Stop(f"the call to GitHub failed ({type(e).__name__}); nothing was changed that this tool can tell")
+    except (OSError, ValueError) as e:  # nothing here may carry the header: only the kind of failure and the reason the network gave (live run #42)
+        why = str(getattr(e, "reason", "") or "")[:200]
+        hint = "; this Python has no certificates installed: run 'Install Certificates.command' in its folder under /Applications" if "CERTIFICATE_VERIFY_FAILED" in why else ""
+        raise Stop(f"the call to GitHub failed ({type(e).__name__}{': ' + why if why else ''}){hint}; nothing was changed that this tool can tell")
 
 
 def said(data):
