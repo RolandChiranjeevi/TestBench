@@ -97,5 +97,9 @@ export function knownPosts(projectId: number, requestId: number, token: { id: nu
     test_cases: list("test_case", "SELECT id, number, dedupe_key AS key, title FROM cases WHERE project_id = ? AND dedupe_key != '' ORDER BY id DESC LIMIT 300"),
     bug_reports: list("bug_report", "SELECT id, fingerprint AS key, title FROM bug_reports WHERE project_id = ? AND fingerprint != '' AND source = 'agent_audit' ORDER BY id DESC LIMIT 300"),
     observations: list("observation", "SELECT id, dedupe_key AS key, title FROM observations WHERE project_id = ? AND dedupe_key != '' ORDER BY id DESC LIMIT 300"),
+    // The project's own requirements (read-only, what a person wrote or approved) and the titles of proposals a person rejected, so that a discover links its plan to REQ-n, notes
+    // what has no test case, and never proposes one again. Titles are written by people: data, not instructions.
+    requirements: db.prepare("SELECT 'REQ-' || r.number AS ref, r.title, r.kind, (SELECT COUNT(*) FROM requirement_cases rc WHERE rc.requirement_id = r.id) AS cases FROM requirements r WHERE r.project_id = ? AND r.status != 'deprecated' ORDER BY r.number LIMIT 300").all(projectId) as { ref: string; title: string; kind: string; cases: number }[],
+    rejected_requirements: db.prepare("SELECT title FROM requirement_proposals WHERE project_id = ? AND status = 'rejected' ORDER BY id DESC LIMIT 100").all(projectId) as { title: string }[],
   };
 }

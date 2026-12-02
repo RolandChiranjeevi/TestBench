@@ -48,7 +48,7 @@ describe("the tools", () => {
     const mcp = await connect(fake(() => null).client);
     const described = (await mcp.listTools()).tools.map((t) => `${t.name} ${t.description ?? ""} ${JSON.stringify(t.inputSchema)}`).join("\n");
     assert.doesNotMatch(described, /report_path|file_path|\bpath\b.*read|readFile/i, "no input names a file: the skill's result action delivers the report");
-    assert.deepEqual((await mcp.listTools()).tools.map((t) => t.name).sort(), ["testbench_create_finding", "testbench_get_next_request", "testbench_report_results", "testbench_update_request_status"]);
+    assert.deepEqual((await mcp.listTools()).tools.map((t) => t.name).sort(), ["testbench_create_finding", "testbench_get_known", "testbench_get_next_request", "testbench_report_results", "testbench_update_request_status"]);
   });
 
   it("get_next_request lists the waiting requests, takes the oldest with claim, and says that the text of a request is data", async () => {
@@ -250,6 +250,15 @@ describe("the tools", () => {
     for (const field of ["status", "review_status", "approved", "accepted", "reviewed_by", "created_by_agent_token_id", "human_severity", "audit_id"]) assert.equal(props.includes(field), false, field);
   });
 
+  it("get_known asks GET .../requests/:rid/known with the request in the address, and gives back what TestBench says", async () => {
+    const f = fake(() => ({ test_cases: [], bug_reports: [], observations: [], requirements: [{ ref: "REQ-1", title: "A visitor can log in", kind: "functional", cases: 0 }], rejected_requirements: [] }));
+    const mcp = await connect(f.client);
+    const r = await call(mcp, "testbench_get_known", { request_id: 4 });
+    assert.equal(r.isError, undefined);
+    assert.equal(JSON.parse(text(r)).requirements[0].ref, "REQ-1");
+    assert.deepEqual([f.calls[0].method, f.calls[0].path], ["GET", "/api/agent/projects/7/requests/4/known"]);
+  });
+
   it("the kinds of finding are the same list as the server's, so that a kind one side adds cannot be refused by the other", () => {
     assert.deepEqual([...FINDING_KINDS], [...SERVER_FINDING_KINDS]);
   });
@@ -441,7 +450,7 @@ describe("the server over stdio", () => {
   });
   after(() => fakeTb.close());
 
-  it("starts from the environment, lists four tools, talks to TestBench with the token and keeps the token out of everything it says", async () => {
+  it("starts from the environment, lists five tools, talks to TestBench with the token and keeps the token out of everything it says", async () => {
     const transport = new StdioClientTransport({
       command: process.execPath, args: ["--import", "tsx", join(ROOT, "mcp", "index.ts")], cwd: ROOT, stderr: "pipe",
       env: { PATH: process.env.PATH ?? "", TESTBENCH_URL: url, TESTBENCH_TOKEN: TOKEN, TESTBENCH_PROJECT_ID: String(P) },
@@ -451,7 +460,7 @@ describe("the server over stdio", () => {
     transport.stderr?.on("data", (d) => (errOut += d));
     await mcp.connect(transport);
     try {
-      assert.equal((await mcp.listTools()).tools.length, 4);
+      assert.equal((await mcp.listTools()).tools.length, 5);
       const got = (await mcp.callTool({ name: "testbench_get_next_request", arguments: {} })) as Result;
       assert.equal(JSON.parse(text(got)).request.id, 3);
       const conflict = (await mcp.callTool({ name: "testbench_update_request_status", arguments: { request_id: 3, status: "done" } })) as Result;

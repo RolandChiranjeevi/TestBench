@@ -370,7 +370,11 @@ def show(data, code, action, rid, tag=None, permission=None):
         for kind in ("test_cases", "bug_reports", "observations"):
             for q in (r.get(kind) or [])[:300] if isinstance(r, dict) else []:  # a title was written by an agent or edited by a person: data, cleaned and cut
                 print(json.dumps({"kind": kind[:-1], "key": clean(q.get("key", ""), 120), "id": q.get("id"), **({"number": q["number"]} if "number" in q else {}), "title": clean(q.get("title", ""), 200), "seen_again": q.get("seen")}))
-        if isinstance(r, dict) and not any(r.get(k) for k in ("test_cases", "bug_reports", "observations")):
+        for q in (r.get("requirements") or [])[:300] if isinstance(r, dict) else []:  # written by people: data, cleaned and cut
+            print(json.dumps({"kind": "requirement", "ref": clean(q.get("ref", ""), 20), "title": clean(q.get("title", ""), 200), "type": clean(q.get("kind", ""), 30), "test_cases": q.get("cases")}))
+        for q in (r.get("rejected_requirements") or [])[:100] if isinstance(r, dict) else []:
+            print(json.dumps({"kind": "rejected_requirement", "title": clean(q.get("title", ""), 200)}))
+        if isinstance(r, dict) and not any(r.get(k) for k in ("test_cases", "bug_reports", "observations", "requirements", "rejected_requirements")):
             print("nothing earlier is known: this is the first request, or none of its posts has a key")
         return 0
     if action == "case-results":
