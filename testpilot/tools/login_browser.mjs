@@ -12,12 +12,15 @@ const clean = (s) => String(s).split("\n")[0].replaceAll(password, "[redacted]")
 const NAME_FIELD = "input:not([type=password]):not([type=hidden]):not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]):visible";
 const loginForm = async (page) => (await page.locator("input[type=password]:visible").count()) > 0;
 const pathOf = (u) => new URL(u).pathname.replace(/\/+$/, "");
+// The full browser, without a window. With a plain `headless: true` Playwright starts its separate headless shell, which keeps cookies in a way the agent's visible Chrome cannot read:
+// the shell saw itself logged in after a restart while the agent's browser was logged out (live run 8). `channel: "chromium"` is the same browser the agent uses.
+const BROWSER = { headless: true, channel: "chromium" };
 
 let ctx = null;
 const done = (line, code) => { console.log(line); process.exitCode = code; };
 try {
   try {
-    ctx = await chromium.launchPersistentContext(profile, { headless: true });
+    ctx = await chromium.launchPersistentContext(profile, BROWSER);
   } catch (e) {
     throw new Error(`the browser profile is in use or cannot be opened, so run this before the first browser call (${clean(e.message)})`);
   }
@@ -37,7 +40,7 @@ try {
     if (await loginForm(page)) throw new Error("the login form is still there after it was sent: a wrong user name or password, or a step this script does not do (a captcha, a second factor)");
     const after = page.url();
     await ctx.close();
-    ctx = await chromium.launchPersistentContext(profile, { headless: true });
+    ctx = await chromium.launchPersistentContext(profile, BROWSER);
     const again = ctx.pages()[0] ?? (await ctx.newPage());
     await again.goto(after, { waitUntil: "load", timeout: 30_000 });
     if (await loginForm(again)) throw new Error("the login is lost when the browser starts again (it is kept only for the session)");
