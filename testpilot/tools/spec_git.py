@@ -427,6 +427,13 @@ def push(rid, confirmed):
     code, data = api("GET", f"/repos/{repo}/git/ref/heads/{branch}", token)
     if code != 404:
         raise Stop(f"refused, {branch} is already on GitHub (HTTP {code}): an existing branch is never pushed to")
+    # The spec files were checked as new against origin/<base> as the person last fetched it. If GitHub has moved on, a file may exist there now (live run 8: two files
+    # with the same names as a merged pull request, so the pull request had conflicts): refuse, and the branch stays local until the person fetches.
+    code, data = api("GET", f"/repos/{repo}/git/ref/heads/{rules['base']}", token)
+    now = str(((data if isinstance(data, dict) else {}).get("object") or {}).get("sha", "")) if code == 200 else ""
+    if now != base_sha:
+        raise Stop(f"refused, origin/{rules['base']} in your checkout is {base_sha[:7]} but {rules['base']} on GitHub is {now[:7] or f'not readable (HTTP {code})'}: run `git fetch origin` "
+                   f"in {top} and make the request again, so that the spec files are checked against what is on GitHub now. Nothing was pushed; the branch stays local")
     basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
     pushed = git(top, "push", "--no-verify", remote_url(repo), f"{ref}:{ref}", env_extra={"GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "credential.helper", "GIT_CONFIG_VALUE_0": "",
                                                                                          "GIT_CONFIG_KEY_1": "http.extraheader", "GIT_CONFIG_VALUE_1": "Authorization: Basic " + basic})

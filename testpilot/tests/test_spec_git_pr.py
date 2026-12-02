@@ -41,13 +41,16 @@ def chdir(path):
 class FakeApi:
     """The GitHub API as the tool uses it: three calls, each recorded with the token it was given."""
 
-    def __init__(self, ref_exists=False, full_name="acme/shop", pr_code=201, pr_url="https://github.com/acme/shop/pull/12"):
+    def __init__(self, ref_exists=False, full_name="acme/shop", pr_code=201, pr_url="https://github.com/acme/shop/pull/12", main_sha=None):
         self.calls, self.ref_exists, self.full_name, self.pr_code, self.pr_url = [], ref_exists, full_name, pr_code, pr_url
+        self.main_sha = main_sha  # what GitHub says main is; None: the world sets it to the checkout's origin/main (GitHub has not moved)
 
     def __call__(self, method, path, token, body=None):
         self.calls.append((method, path, body, token))
         if method == "GET" and path == "/repos/acme/shop":
             return 200, {"full_name": self.full_name}
+        if method == "GET" and path == "/repos/acme/shop/git/ref/heads/main":
+            return 200, {"ref": "refs/heads/main", "object": {"sha": self.main_sha}}
         if method == "GET" and path.startswith("/repos/acme/shop/git/ref/heads/"):
             return (200, {"ref": "x"}) if self.ref_exists else (404, {"message": "Not Found"})
         if method == "POST" and path == "/repos/acme/shop/pulls":
@@ -77,6 +80,8 @@ class PrWorld(base.World):
 
     def push(self, rid="7", confirmed="pr", token=TOKEN, api=None, spy=None):
         fake = api or FakeApi()
+        if fake.main_sha is None:
+            fake.main_sha = base.sh(self.repo, "rev-parse", "origin/main").stdout.strip()
         out = io.StringIO()
         with chdir(self.agent), mock.patch.dict(os.environ, {"TP_TOKEN": token} if token else {}), mock.patch.object(spec_git, "api", fake), \
                 mock.patch.object(spec_git, "remote_url", lambda repo: self.bare.as_uri()), contextlib.redirect_stdout(out):
@@ -143,7 +148,7 @@ class PushDoesExactlyOneThing(unittest.TestCase):
         self.assertIn("1 new spec file under e2e/tests", body["body"])
         self.assertIn("the agent never merges", body["body"])
         self.assertIn("- e2e/tests/shop/cart.spec.ts", body["body"])
-        self.assertEqual({c[1] for c in api.calls}, {"/repos/acme/shop", f"/repos/acme/shop/git/ref/heads/{BRANCH}", "/repos/acme/shop/pulls"}, "only these three calls, all of this one repository")
+        self.assertEqual({c[1] for c in api.calls}, {"/repos/acme/shop", f"/repos/acme/shop/git/ref/heads/{BRANCH}", "/repos/acme/shop/git/ref/heads/main", "/repos/acme/shop/pulls"}, "only these four calls, all of this one repository")
         self.assertNotIn(TOKEN, out)
         argv = " ".join(" ".join(a[0][0]) for a in spy)
         self.assertNotIn(TOKEN, argv, "the token is never on a command line")
@@ -187,6 +192,19 @@ class PushDoesExactlyOneThing(unittest.TestCase):
 
 
 class PushRefusesEverythingElse(unittest.TestCase):
+    def test_a_checkout_behind_github_is_refused_and_nothing_is_pushed(self):
+        """Live run 8: main on GitHub had moved on (a merged pull request added two files with the same names), so the new pull request had conflicts."""
+        w = PrWorld(self)
+        w.wrote()
+        before = w.remote_refs()
+        code, out, api = w.push(api=FakeApi(main_sha="f" * 40))
+        self.assertEqual(code, 1, out)
+        self.assertIn("main on GitHub is fffffff", out)
+        self.assertIn("run `git fetch origin`", out)
+        self.assertIn("the branch stays local", out)
+        self.assertEqual(w.remote_refs(), before, "nothing is pushed")
+        self.assertEqual([c for c in api.calls if c[0] == "POST"], [], "and no pull request is opened")
+
     def refused(self, w, want, **kw):
         before = w.remote_refs()
         code, out, api = w.push(**kw)
