@@ -342,12 +342,22 @@ class ActingRulesTests(unittest.TestCase):
         """Deep runs 5, 6 and 9 ended with the site's own session timeout (about 10 minutes without a page load) before Logout, while the files and the check were written. A page load shows it."""
         step3 = flat(self.step3())
         for must in ("**Before you press it, load one page behind the login** (the product list, for example)", "about 10 minutes after the last one",
-                     "If it shows the login page, the session has ended: say so in one line", "`not tried` with the reason `the session had ended on its own`", "never log in yourself, and carry on at step 4",
+                     "If it shows the login page, the session has ended: say so in one line", "`not tried` with the reason `the session had ended on its own`", "do not type a login by hand", "**Log in again only with the helper, and only if `login: done` worked at the start:**",
+                     "at most 2 times in the run", "If there was no `login: done`, the helper refuses or the 2 times are used, carry on at step 4",
                      "If you are still logged in, press Logout,"):
             with self.subTest(must=must):
                 self.assertIn(must, step3)
         self.assertLess(step3.index("precheck <id>"), step3.index("**Before you press it, load one page behind the login**"), "the page is loaded after the check, not before it")
         self.assertLess(step3.index("**Before you press it, load one page behind the login**"), step3.index("If you are still logged in, press Logout,"))
+
+    def test_the_log_header_and_the_word_new_follow_what_really_happened(self):
+        """Run #46: the log said 'stopped early, nothing handed in' after 49 findings were handed in, and a known bug seen again was called new."""
+        text = flat(TEXT)
+        for must in ("Write the header of the log **after** step 5, from what really happened",
+                     "never \"stopped early\" or \"nothing was handed in\" unless the run really stopped before the findings were handed in",
+                     "**Call a bug \"new\" only if the helper numbered it as new:**", "a \"known bug seen again\""):
+            with self.subTest(must=must):
+                self.assertIn(must, text)
 
     def test_the_agent_says_what_is_left_before_it_logs_out_in_a_line_the_user_can_see(self):
         """Logout came too early in three runs in a row, and the rule only made the agent report it afterwards. A line before it makes the list visible while there is still time."""
