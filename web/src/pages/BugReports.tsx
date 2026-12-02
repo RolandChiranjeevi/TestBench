@@ -9,6 +9,7 @@ import { SEVERITY_LOOK } from "../statuses";
 import { Button, buttonClass } from "../components/Button";
 import { BugDrafts } from "./BugDrafts";
 import { useCan } from "../components/Access";
+import { ImportHint } from "../importLink";
 
 type Status = "proposed" | "accepted" | "rejected" | "duplicate";
 interface Item {
@@ -152,7 +153,6 @@ export function BugReportsPage() {
   const { pid } = useParams();
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>(params.get("audit") ? "audits" : "proposed");
-  const [importing, setImporting] = useState(false);
   const [destinationOpen, setDestinationOpen] = useState(false);
   const [presence, setPresence] = useState<"" | Presence>("");
   const NO_FILTER = { source: "", workflow: "", severity: "", tag: "", testKey: "", new: "" as NewFilter };
@@ -192,7 +192,6 @@ export function BugReportsPage() {
           <Settings size={14} /> {dest?.destination ? `Linear · ${dest.destination.team.key}` : "Set up publishing"}
         </Button>
         <Button needs="admin" onClick={() => setTokensOpen(true)} title="API tokens that let your CI send test results here"><KeyRound size={14} /> CI</Button>
-        <Button needs="tester" variant="primary" onClick={() => setImporting(true)}><Upload size={14} /> Import audit package</Button>
       </div>
       <BugDrafts pid={pid ?? ""} />
       {tab !== "audits" && data && <LatestRunsStrip r={data.latestRuns} onShowNew={showNew} />}
@@ -252,7 +251,7 @@ export function BugReportsPage() {
           <Empty
             icon={<Bug size={20} />}
             title={presence || filtered ? "No reports match these filters" : tab === "proposed" ? "Nothing waiting for review" : "No bug reports here"}
-            action={<Button needs="tester" onClick={() => setImporting(true)}><Upload size={14} /> Import audit package</Button>}
+            action={<ImportHint section="audit" />}
           >
             AI suggestions arrive here. Nothing becomes a bug until you confirm it.
           </Empty>
@@ -300,7 +299,6 @@ export function BugReportsPage() {
         )}
       </div>
       {open && <DetailModal id={open} pid={pid!} onClose={() => setOpen(null)} onOpen={setOpen} />}
-      {importing && <ImportModal pid={pid!} onClose={() => setImporting(false)} />}
       {destinationOpen && <DestinationModal pid={pid!} onClose={() => setDestinationOpen(false)} />}
       {tokensOpen && <CiTokensModal pid={pid!} onClose={() => setTokensOpen(false)} />}
     </>

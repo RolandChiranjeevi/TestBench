@@ -15,7 +15,7 @@ describe("the shortcuts that switch pages", () => {
 
   it("the digits 0 to 9 are all used, in order, and come first; the pages under Manage have letters", () => {
     assert.deepEqual(NAV_SHORTCUTS.slice(0, 10).map((s) => s.key), ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
-    assert.deepEqual(NAV_SHORTCUTS.slice(10).map((s) => [s.key, s.to]), [["s", "settings"], ["i", "import"]]);
+    assert.deepEqual(NAV_SHORTCUTS.slice(10).map((s) => [s.key, s.to]), [["s", "settings"]], "Import results moved into Settings, Import (2026-12-01): no page and no letter of its own");
   });
 
   it("the pages sit in the sections in the order of the sidebar: the digits 0 to 8 under Workspace, 9 under Reporting and the letters under Manage", () => {
@@ -26,7 +26,7 @@ describe("the shortcuts that switch pages", () => {
     const keysOf = (group: string) => NAV_SHORTCUTS.filter((s) => s.group === group).map((s) => s.key as string);
     assert.deepEqual(keysOf("workspace"), ["0", "1", "2", "3", "4", "5", "6", "7", "8"]);
     assert.deepEqual(keysOf("reporting"), ["9"]);
-    assert.deepEqual(keysOf("manage"), ["s", "i"]);
+    assert.deepEqual(keysOf("manage"), ["s"]);
   });
 
   it("a key that a page also uses is a decision, not an accident: only s (Skipped on a run, Settings elsewhere) is shared", () => {

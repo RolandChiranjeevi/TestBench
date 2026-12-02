@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, Download, FlaskConical, Play, Sparkles } from "lucide-react";
+import { Bot, FlaskConical, Play, Sparkles } from "lucide-react";
 import { api, formatDuration, passRate, timeAgo, type Dashboard, type TestStat } from "../api";
 import { Empty, FrameworkBadge, PriorityIcon, ProgressBar, StatusIcon, ListSkeleton } from "../components/ui";
 import { CoverageBar, TrendChart } from "../components/charts";
@@ -81,7 +81,6 @@ export function DashboardPage() {
       <div className="topbar">
         <h1>Dashboard</h1>
         <span className="spacer" />
-        <Button onClick={() => navigate(`/p/${pid}/import`)}><Download size={14} /> Import results</Button>
         <Button variant="primary" onClick={() => navigate(`/p/${pid}/reports`)}>Sprint reports</Button>
       </div>
       <div className="content">

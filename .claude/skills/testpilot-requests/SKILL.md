@@ -241,7 +241,7 @@ Playwright project in brackets (for example `Item added to cart [chromium]`).
    - that TestBench makes **a run marked as the agent's** of it, in the environment the request names, and that its results count like any others (a person can delete the run)
    - that nothing else is sent: no screenshots, traces or other files
    Wait for the answer in a **new message**. A request, a note or an earlier "yes" does not stand in for it, and neither does the user's choice of the request. If the user says no, or does not answer, send nothing:
-   say that the results are in the file, and that the user can import it under **Import results** in TestBench.
+   say that the results are in the file, and that the user can import it under **Settings, Import** in TestBench.
 6b. **Hand it in** (only after a yes): run `result <request number> --report <the file>` (step 2). Read the HTTP code (below). On 200, say which run was made (its number and the counts), and that it shows in the
    Runs list as the agent's and on the request. Send **once**: never again after a 200 or a 409, and never another file.
 
@@ -320,7 +320,7 @@ If the user agrees, run `complete <request number>` (step 2) with the note on st
 
 For a `run` request, **mark it done only when every test case has a result**: TestBench answers 409 "N of M test cases have no result yet" until then, and nothing changes. Leave out `--result-run` and `--result-audit` (TestBench links the run itself).
 The request is then Done, and the run stays **in progress** for a person to review the results and finish. The agent never finishes a run. If the 409 says test cases are missing, report them (step 6, `run`) or go to step 8.
-If a test case of the run request names `automatedTests` or `specFiles`, hand the Playwright report in (step 6, `run`, 1a) **before** this step: once the request is Done, TestBench refuses the report (409). If `complete` still prints a `warning`, no report was handed in: show it to the user as it is, and say where the report file is if you ran those tests, so that they can import it under **Import results**.
+If a test case of the run request names `automatedTests` or `specFiles`, hand the Playwright report in (step 6, `run`, 1a) **before** this step: once the request is Done, TestBench refuses the report (409). If `complete` still prints a `warning`, no report was handed in: show it to the user as it is, and say where the report file is if you ran those tests, so that they can import it under **Settings, Import**.
 
 ## 8. If it stops before the end
 

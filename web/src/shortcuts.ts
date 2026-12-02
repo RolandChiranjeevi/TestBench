@@ -27,7 +27,6 @@ export const NAV_SHORTCUTS = [
   { key: "9", to: "reports", label: "Sprint reports", group: "reporting", icon: "reports" },
   // Under Manage, with letters. A page that uses the same letter itself wins (`s` is "Skipped" on a run), see hotkeys.ts.
   { key: "s", to: "settings", label: "Settings", group: "manage", icon: "settings" },
-  { key: "i", to: "import", label: "Import results", group: "manage", icon: "import" },
 ] as const satisfies readonly { key: string; to: string; label: string; group: NavGroupId; icon: NavIcon }[];
 
 export const navShortcut = (to: string) => NAV_SHORTCUTS.find((s) => s.to === to)!;

@@ -182,7 +182,7 @@ Testbench is young. These are the limits to expect today:
 - **One instance per team.** The data is a single SQLite file: no clustering, no several servers writing at once.
 - **It only works while it runs.** Automatic GitHub imports and the daily backup happen only while the process is up.
 - **Backups stay on the same disk by default.** Point `TESTBENCH_BACKUP_DIR` at a synced folder, or copy them elsewhere.
-- **Automatic import is GitHub only.** For GitLab, Jenkins and others, upload the report files (Playwright JSON or JUnit XML) on **Import results**.
+- **Automatic import is GitHub only.** For GitLab, Jenkins and others, upload the report files (Playwright JSON or JUnit XML) under **Settings, Import**.
 - **No import of existing cases yet.** You can export cases (CSV, Markdown, JSON) but not bring them in from a spreadsheet or another tool.
 - **Some basics are missing:** archiving a project, and undo for deletes. Deleting a project asks you to type its key and saves a backup first; deleting cases asks for confirmation.
 - **PDF reports need Chrome or Chromium.** The Docker image includes it.
@@ -285,7 +285,7 @@ requirements that are failing or weren't run, and exports include them (JSON and
 
 
 **Requirements as a basis for a test agent.** A requirement also has a **kind** (functional, accessibility with WCAG criteria, responsive with
-viewports, security and privacy, business rule, usability) and an optional stable id. Import them from a JSON file with a preview (**Import**),
+viewports, security and privacy, business rule, usability) and an optional stable id. Import them from a JSON file with a preview (**Settings, Import**),
 **An import never approves anything:** new requirements land as **drafts** (whatever status the file gives them, except retired), with who ran the import, when, and the file's name; a requirement that already exists keeps its status and its approver (a file can retire it, not approve it). A banner on the Requirements page then offers **Review and approve N requirements**, where you read the list, untick any you do not want yet, and approve the rest: you are recorded as the approver (with your account), and the audit log notes how many. Drafts are not counted as requirements and are not given to an agent.
 and download the active ones for an agent (**For the agent**, or `GET /api/projects/<id>/agent/requirements`). The Requirements page also shows
 which requirements have no test, have open bugs, or were not named by the latest audit run, counting only what a person has accepted. An agent
@@ -349,7 +349,7 @@ agent, never instructions. First time: [docs/agent-quickstart.md](docs/agent-qui
 
 Optional. A test agent can leave an **audit package** (its findings, evidence and its own report) that Testbench imports as **proposals** on the
 **Bug reports** page. A person reads each one and accepts or rejects it; the agent's own review never decides anything, and nothing is
-sent to Jira or Linear by the import. Import a package by hand (**Bug reports, Import audit package**: a zip or a folder, with a preview first)
+sent to Jira or Linear by the import. Import a package by hand (**Settings, Import, Import audit package**: a zip or a folder, with a preview first)
 or upload it from CI as an artifact named `testbench-audit-*` and let the GitHub import pick it up. GitHub only delivers packages from the
 workflows you list for the source (**Workflows allowed to deliver audit packages**); with an empty list nothing is imported.
 
@@ -447,11 +447,10 @@ beside each page is its keyboard shortcut.
 | 5 | Bug reports | Workspace (what comes back) |
 | 6 | Agent proposals | Workspace (what comes back) |
 | 7 | Automated tests | Workspace (automation) |
-| 8 | Import results | Workspace (automation) |
 | 9 | Sprint reports | Reporting |
 | 0 | Settings | Manage |
 
-Settings has five sections: **Agent access** (make and revoke the agent tokens of the project; a new token is shown once), **Project** (name, key and id, rename, delete), **Data** (backup and restore), **Keyboard shortcuts** and **Account** (sign out). The id is what an agent's configuration calls `projectId` and what the API addresses contain; the key is what case IDs use.
+Settings has six sections: **Agent access** (make and revoke the agent tokens of the project; a new token is shown once), **Project** (name, key and id, rename, delete), **Import** (every import of the project: an audit package, requirements from a JSON file, and automated results from a file or from GitHub; testers and up), **Data** (backup and restore), **Keyboard shortcuts** and **Account** (sign out). The id is what an agent's configuration calls `projectId` and what the API addresses contain; the key is what case IDs use.
 
 ## Own specs
 
@@ -520,7 +519,7 @@ Details and rules: [docs/suite-schedules.md](docs/suite-schedules.md).
 
 ## Automatic GitHub imports
 
-On the Import page, switch on **Import new runs automatically** for a connected repository. TestBench checks every 5 minutes while it
+Under **Settings, Import**, switch on **Import new runs automatically** for a connected repository. TestBench checks every 5 minutes while it
 is running (`TESTBENCH_POLL_MINUTES=2` changes it, `0` turns it off) and imports finished workflow runs that were created after you
 switched it on. Optionally limit it to branches (`main, release/*`) and give the imported runs a sprint. Runs without test artifacts
 are skipped and remembered, and a run is never imported twice. **Check now** does it immediately.
@@ -534,7 +533,7 @@ reporter: [["html"], ["json", { outputFile: "results.json" }]],
 use: { trace: "retain-on-failure", screenshot: "only-on-failure", video: "retain-on-failure" },
 ```
 
-Upload `results.json` **and** `test-results/` (in GitHub Actions: `path: |` both, see the guide on the Import page). Then import
+Upload `results.json` **and** `test-results/` (in GitHub Actions: `path: |` both, see the guide under Settings, Import). Then import
 the downloaded artifact `.zip`, pick the project folder with **Choose a test-results folder**, or click Import on a workflow run.
 Expand a test in an automated run to see:
 
@@ -575,7 +574,7 @@ test, "Request failed to run".
 
 ## GitHub Actions
 
-Upload the report folder with `actions/upload-artifact`, connect the repo under **Import results**,
+Upload the report folder with `actions/upload-artifact`, connect the repo under **Settings, Import**,
 and click **Import** on a workflow run. The token comes from `GITHUB_TOKEN` or a logged-in `gh` CLI
 and is never stored.
 

@@ -7,6 +7,7 @@ import { useToast } from "../components/ui";
 import { Badge } from "../components/Badge";
 import { Button, buttonClass } from "../components/Button";
 import { runCommand, specRunState, todoNotice } from "../specrun";
+import { importPath } from "../importLink";
 
 type Status = "proposed" | "draft" | "approved" | "rejected" | "ignored";
 interface Change { field: string; from: string; to: string }
@@ -197,7 +198,7 @@ function RunItYourself({ pid, file, text }: { pid: string; file: string; text: s
         <li>Save the file as <code>{file}</code> in your Playwright project's test folder (<code>testDir</code> in <code>playwright.config.ts</code>).</li>
         <li>Point the test at your app: set <code>use: {"{ baseURL: \"<your app's address>\" }"}</code> in <code>playwright.config.ts</code>. The spec has no address: TestBench does not know yours.</li>
         <li>Run it:<pre className="snippet auto-code" aria-label="Command" tabIndex={0}>{cmd}</pre></li>
-        <li>Import the result: run with the JSON reporter as in the setup guide on the Import page, then <Link to={`/p/${pid}/import`}>open Import</Link> and add the report (Playwright JSON, JUnit XML or a .zip). CI can send results too.</li>
+        <li>Import the result: run with the JSON reporter as in the setup guide under Settings, Import, then <Link to={importPath(pid!, "results")}>open Settings → Import</Link> and add the report (Playwright JSON, JUnit XML or a .zip). CI can send results too.</li>
       </ol>
     </section>
   );

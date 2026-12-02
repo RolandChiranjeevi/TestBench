@@ -50,19 +50,19 @@ describe("what is shown", () => {
 });
 
 describe("settings tabs that cannot be used are left out", () => {
-  const all = [["agent", "Agent access"], ["project", "Project"], ["members", "Members"], ["data", "Data"], ["shortcuts", "Keyboard shortcuts"], ["account", "Account"]] as const;
+  const all = [["agent", "Agent access"], ["project", "Project"], ["import", "Import"], ["members", "Members"], ["data", "Data"], ["shortcuts", "Keyboard shortcuts"], ["account", "Account"]] as const;
   const ids = (a: Access) => visibleSettings(all, a).map(([id]) => id);
 
   it("by role", () => {
     assert.deepEqual(ids(people.viewer), ["members", "shortcuts", "account"]);
-    assert.deepEqual(ids(people.tester), ["members", "shortcuts", "account"]);
-    assert.deepEqual(ids(people.admin), ["agent", "project", "members", "shortcuts", "account"]);
-    assert.deepEqual(ids(people.owner), ["agent", "project", "members", "data", "shortcuts", "account"]);
-    assert.deepEqual(ids(OPEN), ["agent", "project", "members", "data", "shortcuts", "account"], "without accounts, every tab");
+    assert.deepEqual(ids(people.tester), ["import", "members", "shortcuts", "account"], "every import is in Settings, Import, and a tester imports");
+    assert.deepEqual(ids(people.admin), ["agent", "project", "import", "members", "shortcuts", "account"]);
+    assert.deepEqual(ids(people.owner), ["agent", "project", "import", "members", "data", "shortcuts", "account"]);
+    assert.deepEqual(ids(OPEN), ["agent", "project", "import", "members", "data", "shortcuts", "account"], "without accounts, every tab");
   });
 
   it("every tab has a rule, and a tab with no rule is shown (the route behind it still refuses)", () => {
-    assert.deepEqual(Object.keys(SETTINGS_NEEDS).sort(), ["account", "agent", "data", "members", "project", "shortcuts"]);
+    assert.deepEqual(Object.keys(SETTINGS_NEEDS).sort(), ["account", "agent", "data", "import", "members", "project", "shortcuts"]);
     assert.deepEqual(visibleSettings([["unknown", "?"]] as const, people.viewer).map(([id]) => id), ["unknown"]);
   });
 });

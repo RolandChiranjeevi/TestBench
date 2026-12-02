@@ -43,6 +43,7 @@ export const SETTINGS_NEEDS = {
   agent: "admin", // tokens for CI and agents
   project: "admin", // name, destination, GitHub sources, deleting the project
   members: "viewer", // everyone in the project sees who is in it; an admin looks after it
+  import: "tester", // automated results, audit packages and requirements: everyone who may change the project's tests
   data: "owner", // backup and restore of the whole installation
   shortcuts: "viewer",
   account: "viewer",

@@ -1,11 +1,14 @@
-import { useState, type ReactNode } from "react";
-import { Link, Navigate, NavLink, useParams } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, Navigate, NavLink, useLocation, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, KeyRound, LogOut, Pencil, ShieldAlert, Trash2 } from "lucide-react";
+import { Check, Copy, KeyRound, LogOut, Pencil, ShieldAlert, Trash2, Upload } from "lucide-react";
 import { api, timeAgo, type DisplayName, type Project } from "../api";
 import { ConfirmModal, Empty, Kbd, useToast } from "../components/ui";
 import { DeleteProjectModal, RenameProjectModal } from "../components/ProjectModals";
 import { BackupPage } from "./Backup";
+import { ImportModal } from "./BugReports";
+import { ImportResults } from "./Import";
+import { ImportRequirementsModal } from "./Requirements";
 import { NAV_SHORTCUTS, PAGE_SHORTCUTS } from "../shortcuts";
 import { getTheme, setTheme, type Theme } from "../theme";
 import { Button } from "../components/Button";
@@ -21,6 +24,7 @@ interface NewAgentToken { id: number; name: string; prefix: string; createdAt: s
 export const SETTINGS_SECTIONS = [
   ["agent", "Agent access"],
   ["project", "Project"],
+  ["import", "Import"],
   ["members", "Members"],
   ["data", "Data"],
   ["shortcuts", "Keyboard shortcuts"],
@@ -52,6 +56,8 @@ export function SettingsPage() {
           <Empty icon={<ShieldAlert size={20} />} title="You cannot use this page">{needsText(SETTINGS_NEEDS[id])}. Ask an admin of the project, or the owner of this Testbench.</Empty>
         ) : id === "data" ? (
           <BackupPage embedded />
+        ) : id === "import" ? (
+          <ImportSection pid={Number(pid)} />
         ) : (
           <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16, maxWidth: 760 }}>
             {id === "agent" && <><AgentAccess pid={Number(pid)} /><ProposalAccess pid={Number(pid)} /><RequestAccess pid={Number(pid)} /></>}
@@ -63,6 +69,42 @@ export function SettingsPage() {
         )}
       </div>
     </>
+  );
+}
+
+// ---------- Import ----------
+
+/**
+ * Every import of the project in one place (UI round 2026-12-01): an audit package, requirements, and automated results. No other page has an import button; they link
+ * here (web/src/importLink.tsx), and /settings/import#<section> scrolls to that section. Restoring a backup is not an import: it replaces everything, and is under Data.
+ */
+function ImportSection({ pid }: { pid: number }) {
+  const { hash } = useLocation();
+  const [audit, setAudit] = useState(false);
+  const [requirements, setRequirements] = useState(false);
+  useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
+  return (
+    <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16, maxWidth: 1400 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(420px, 100%), 1fr))", gap: 16, alignItems: "start" }}>
+        <section id="audit" aria-label="Audit package">
+          <Card icon={<Upload size={15} />} title="Audit package">
+            <span className="muted">A package from a test agent or an audit: bug reports, observations, a test plan and manual tests. Everything comes in as a proposal for you to review.</span>
+            <div><Button needs="tester" variant="primary" onClick={() => setAudit(true)}><Upload size={14} /> Import audit package</Button></div>
+          </Card>
+        </section>
+        <section id="requirements" aria-label="Requirements">
+          <Card icon={<Upload size={15} />} title="Requirements">
+            <span className="muted">Requirements from a JSON file. You see what would change before anything is written, and new requirements come in as drafts for you to approve.</span>
+            <div><Button needs="tester" onClick={() => setRequirements(true)}><Upload size={14} /> Import requirements</Button></div>
+          </Card>
+        </section>
+      </div>
+      <section id="results" aria-label="Automated results" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <ImportResults />
+      </section>
+      {audit && <ImportModal pid={String(pid)} onClose={() => setAudit(false)} />}
+      {requirements && <ImportRequirementsModal pid={String(pid)} onClose={() => setRequirements(false)} />}
+    </div>
   );
 }
 

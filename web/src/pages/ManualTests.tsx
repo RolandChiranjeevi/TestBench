@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ClipboardCheck, EyeOff, Pencil, Plus, Trash2, Undo2, Upload, UserCheck } from "lucide-react";
+import { AlertTriangle, ClipboardCheck, EyeOff, Pencil, Plus, Trash2, Undo2, UserCheck } from "lucide-react";
 import { api, formatDateTime, formatViewport, timeAgo, type Priority, type Viewport } from "../api";
 import { ConfirmModal, Empty, ListSkeleton, Modal, PriorityIcon, PRIORITY_LABEL, useToast } from "../components/ui";
 import { proposalCaseLink } from "../caseFilter";
-import { ImportModal, Severity, useRefresh, whenShort } from "./BugReports";
+import { Severity, useRefresh, whenShort } from "./BugReports";
 import { Button, buttonClass } from "../components/Button";
 import { Badge } from "../components/Badge";
 import { useCan } from "../components/Access";
+import { ImportHint } from "../importLink";
 
 type Status = "proposed" | "accepted" | "rejected";
 type Presence = "present" | "missing" | "no_later_run";
@@ -48,7 +49,6 @@ export function ManualTestsPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>("proposed");
-  const [importing, setImporting] = useState(false);
   const [category, setCategory] = useState("");
   const [priority, setPriority] = useState("");
   const [wcag, setWcag] = useState("");
@@ -99,7 +99,6 @@ export function ManualTestsPage() {
       <div className="topbar">
         <h1>Agent proposals</h1>
         <span className="spacer" />
-        <Button needs="tester" variant="primary" onClick={() => setImporting(true)}><Upload size={14} /> Import audit package</Button>
       </div>
       {latest && (
         <section aria-label="Latest audit" className="row" style={{ flexShrink: 0, gap: 8, flexWrap: "wrap", minHeight: 24, padding: "6px 16px 6px 20px", borderBottom: "1px solid var(--border)", fontSize: "var(--fs-md)" }}>
@@ -181,7 +180,7 @@ export function ManualTestsPage() {
           <ListSkeleton />
         ) : !data?.items.length ? (
           <Empty icon={<ClipboardCheck size={20} />} title={filtered ? "No proposals match these filters" : tab === "proposed" ? "Nothing waiting for review" : "No proposals here"}
-            action={<Button needs="tester" onClick={() => setImporting(true)}><Upload size={14} /> Import audit package</Button>}>
+            action={<ImportHint section="audit" />}>
             An audit package can carry a manual-tests.json: checks an automatic run cannot decide, such as reading order with a screen reader.
           </Empty>
         ) : (
@@ -219,7 +218,6 @@ export function ManualTestsPage() {
         )}
       </div>
       {open && <DetailModal id={open} pid={pid!} onClose={() => setOpen(null)} />}
-      {importing && <ImportModal pid={pid!} onClose={() => setImporting(false)} />}
     </>
   );
 }
