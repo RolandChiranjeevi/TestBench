@@ -260,6 +260,30 @@ describe("audit package: the same report, again, and a changed one", () => {
     assert.equal(count("SELECT COUNT(*) AS n FROM bug_revisions WHERE bug_report_id = ?", bugId(p, "B1")), 1, "no new revision for an unchanged report");
   });
 
+  it("keeps per-step expected and actual text from a package, shows it as rows, treats the same package again as unchanged, and a changed note as an update", () => {
+    const p = proj();
+    const steps = (actual: string) => ["Open /checkout", { action: "Type letters in Zip", expected: "A refusal", actual }];
+    const o = (actual: string) => ({ project: p.key, bugs: v("zip", { steps: steps(actual) }), audit: { id: "steps-audit" } });
+    assert.equal(upload(p, o("It continued")).counts.new, 1);
+    const id = bugId(p, "B1");
+    assert.deepEqual(getBugReport(id).steps, ["Open /checkout", "Type letters in Zip"]);
+    assert.deepEqual(getBugReport(id).stepRows, [{ action: "Open /checkout", expected: "", actual: "" }, { action: "Type letters in Zip", expected: "A refusal", actual: "It continued" }]);
+    assert.equal(upload(p, o("It continued")).counts.unchanged, 1, "the same package again");
+    assert.equal(upload(p, o("It showed an error")).counts.updated, 1, "only the note changed: still a change");
+    assert.equal(getBugReport(id).stepRows[1].actual, "It showed an error");
+  });
+
+  it("a package with plain string steps keeps the payload, and so the hash, it always had: no stepNotes in the revision, and the same package is unchanged", () => {
+    const p = proj();
+    const o = { project: p.key, bugs: v("plain", { steps: ["Open /", "Click"] }), audit: { id: "plain-audit" } };
+    upload(p, o);
+    const id = bugId(p, "B1");
+    const payload = JSON.parse((db.prepare("SELECT payload FROM bug_revisions WHERE bug_report_id = ? AND rev = 1").get(id) as { payload: string }).payload);
+    assert.equal("stepNotes" in payload, false);
+    assert.equal(row(id).step_notes, "[]");
+    assert.equal(upload(p, o).counts.unchanged, 1);
+  });
+
   it("updates an untouched proposal, but never a report a human has reviewed, edited or linked", () => {
     const p = proj();
     const o = (title: string) => ({ project: p.key, bugs: v(title) });

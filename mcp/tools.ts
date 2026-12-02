@@ -33,7 +33,7 @@ export const updateRequestStatusInput = {
   result_run_id: z.number().int().positive().optional().describe("done only: the run the delivered report made (a rerun)"),
   result_audit_id: z.number().int().positive().optional().describe("done only: the audit the finished discover made"),
 };
-const step = z.object({ action: z.string().max(1000), expected: z.string().max(1000).optional() }).strict();
+const step = z.object({ action: z.string().max(1000), expected: z.string().max(1000).optional(), actual: z.string().max(1000).optional() }).strict();
 export const createFindingInput = {
   kind: z.enum(FINDING_KINDS).describe("test_case | bug_report | observation | manual_test_suggestion | plan_item | coverage_gap | requirement. Always made as a draft or a proposal for a person to review. plan_item and coverage_gap make the PLAN of the request (see below)."),
   request_id: z.number().int().positive().describe("The discover request you took with testbench_get_next_request. A rerun cannot have findings."),
@@ -41,7 +41,7 @@ export const createFindingInput = {
   description: z.string().max(5000).optional().describe("test_case: 2-3 sentences on what the test does, what it verifies and why it matters; do not repeat the steps. bug_report, manual_test_suggestion: what is wrong or to be checked. requirement: the behaviour in a sentence or two. coverage_gap: REQUIRED, what was not verified, and why (at most 5000)"),
   preconditions: z.string().max(2000).optional().describe("test_case, manual_test_suggestion"),
   priority: z.enum(["low", "medium", "high", "critical"]).optional().describe("test_case, manual_test_suggestion, requirement (default medium), plan_item (none unless given)"),
-  steps: z.array(z.union([z.string().max(1000), step])).max(50).optional().describe("test_case: [{action, expected}], step 1 only the first action (e.g. open the page), one expected result per step. bug_report, manual_test_suggestion and plan_item: [string]"),
+  steps: z.array(z.union([z.string().max(1000), step])).max(50).optional().describe("test_case: [{action, expected}], step 1 only the first action (e.g. open the page), one expected result per step. bug_report: a string per step, or {action, expected, actual} for a step where you can say what you expected and what happened there (a test case takes no actual). manual_test_suggestion and plan_item: [string]"),
   expected: z.string().max(2000).optional().describe("bug_report, manual_test_suggestion"),
   actual: z.string().max(2000).optional().describe("bug_report"),
   environment: z.string().max(200).optional().describe("bug_report"),

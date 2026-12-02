@@ -8,7 +8,7 @@ alone. Write in English. Never a password, a token, a cookie or a real person's 
 | Field | What goes in it |
 |---|---|
 | `title` | `[Area]: [what is wrong] when [condition]`, at most 200 characters. Example: `Cart: the total becomes 0 when an item is removed` |
-| `steps` | The steps that make it happen, one string each, from a page anyone can reach. Never "log in as alice / s3cret": write "log in with a test account" |
+| `steps` | The steps that make it happen, from a page anyone can reach. One string each, or `{action, expected, actual}` when you can say what you expected and what happened at that step (mostly the step where it goes wrong: `actual` is what you saw, not a guess). Never "log in as alice / s3cret": write "log in with a test account" |
 | `expected` | What should happen, **and why**: the requirement, the page's own text, a standard, or the oracle that tells you (`../../../references/testheuristics.md`, Oracles) |
 | `actual` | What happened instead, as you saw it |
 | `url` | The page where it shows |

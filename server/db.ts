@@ -1381,6 +1381,8 @@ CREATE TABLE IF NOT EXISTS project_test_accounts (
   // CI results as bug history. A bug has a place in a workflow (open, resolved_suspected, closed) and an assignee, whatever its source;
   // review_status stays the separate "is this a real bug" decision. CI bugs are keyed by test_key (origin_audit_id '$ci', source_id = the key),
   // so the existing unique index gives one bug per test and project.
+  // What was expected and what happened at each step of a bug (server/bugsteps.ts): a list the same length as `steps`, [] when there is none.
+  if (!hasColumn("bug_reports", "step_notes")) d.exec("ALTER TABLE bug_reports ADD COLUMN step_notes TEXT NOT NULL DEFAULT '[]'");
   if (!hasColumn("bug_reports", "source")) d.exec("ALTER TABLE bug_reports ADD COLUMN source TEXT NOT NULL DEFAULT 'agent_audit'");   // ci | agent_audit | manual
   if (!hasColumn("bug_reports", "test_key")) d.exec("ALTER TABLE bug_reports ADD COLUMN test_key TEXT");
   if (!hasColumn("bug_reports", "tags")) d.exec("ALTER TABLE bug_reports ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'");

@@ -1136,7 +1136,7 @@ app.patch("/api/bug-reports/:id", (req) => {
   const id = idParam(req);
   const body = z
     .object({
-      title: z.string().trim().min(1).max(200).optional(), description: z.string().max(20000).optional(), steps: z.array(z.string().max(1000)).max(50).optional(),
+      title: z.string().trim().min(1).max(200).optional(), description: z.string().max(20000).optional(), steps: z.array(z.union([z.string().max(1000), z.object({ action: z.string().max(1000), expected: z.string().max(1000).default(""), actual: z.string().max(1000).default("") }).strict()])).max(50).optional(),
       expected: z.string().max(5000).optional(), actual: z.string().max(5000).optional(), environment: z.string().max(200).optional(), url: z.string().max(2000).optional(),
       humanSeverity: severity.nullable().optional(), severityReason: z.string().trim().max(200).optional(),
     })

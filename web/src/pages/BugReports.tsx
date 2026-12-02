@@ -10,6 +10,7 @@ import { Button, buttonClass } from "../components/Button";
 import { BugDrafts } from "./BugDrafts";
 import { useCan } from "../components/Access";
 import { DetailBody, DetailHeader, DetailPane } from "../components/DetailPane";
+import { editRows, StepsEditor, StepsTable, stepsBody, type EditRow, type StepRow } from "../components/StepsTable";
 import { ImportHint } from "../importLink";
 
 type Status = "proposed" | "accepted" | "rejected" | "duplicate";
@@ -52,7 +53,7 @@ interface Ref { id: number; kind: string; raw: string; state: string; reason: st
 interface Attachment { id: number; declared_path: string; filename: string; mime: string; size: number; label: string; stored_name: string | null; state: string; reason: string; active: number }
 interface Detail {
   id: number; projectId: number; sourceId: string; status: Status; reviewedAt: string | null; reviewedBy: string | null; reviewNote: string; editedAt: string | null;
-  title: string; description: string; steps: string[]; expected: string; actual: string; environment: string; url: string;
+  title: string; description: string; steps: string[]; stepRows: StepRow[]; expected: string; actual: string; environment: string; url: string;
   severity: { tool: { tool: string; value: string; ruleId?: string } | null; agent: Priority | null; human: Priority | null; effective: Priority | null; source: SeveritySource | null; decidedBy: string | null; decidedAt: string | null; reason: string };
   confidence: number | null; agentReview: { status: string; method: string; notes: string } | null; foundAt: string | null; importedAt: string; fingerprint: string;
   origin: { repository?: string; title?: string; agent?: { name?: string; version?: string; model?: string }; review?: { status: string; method: string; reviewer: string } | null; source?: string; github?: { repo: string; runId: number } | null };
@@ -300,7 +301,7 @@ function BugDetail({ id, pid, onClose, onOpen }: { id: number; pid: string; onCl
   const refresh = useRefresh(pid);
   const { data: b } = useQuery({ queryKey: ["bug-report", id], queryFn: () => api.get<Detail>(`/api/bug-reports/${id}`) });
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({ title: "", description: "", steps: "", expected: "", actual: "", environment: "", url: "" });
+  const [draft, setDraft] = useState<{ title: string; description: string; steps: EditRow[]; expected: string; actual: string; environment: string; url: string }>({ title: "", description: "", steps: [], expected: "", actual: "", environment: "", url: "" });
   const [note, setNote] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [justConfirmed, setJustConfirmed] = useState(false);
@@ -311,17 +312,17 @@ function BugDetail({ id, pid, onClose, onOpen }: { id: number; pid: string; onCl
 
   if (!b) return <DetailPane label="Bug report" onClose={onClose}><DetailHeader id={<span className="faint">Bug report</span>} onClose={onClose} /><DetailBody><ListSkeleton rows={4} /></DetailBody></DetailPane>;
   const startEdit = () => {
-    setDraft({ title: b.title, description: b.description, steps: b.steps.join("\n"), expected: b.expected, actual: b.actual, environment: b.environment, url: b.url });
+    setDraft({ title: b.title, description: b.description, steps: editRows(b.stepRows), expected: b.expected, actual: b.actual, environment: b.environment, url: b.url });
     setEditing(true);
   };
   const save = () =>
-    run(() => api.patch(`/api/bug-reports/${id}`, { ...draft, steps: draft.steps.split("\n").map((s) => s.trim()).filter(Boolean) }), "Saved").then(() => setEditing(false));
+    run(() => api.patch(`/api/bug-reports/${id}`, { ...draft, steps: stepsBody(draft.steps) }), "Saved").then(() => setEditing(false));
   /** Confirm the bug. Edits that are not saved yet are saved with it, so that what is confirmed is what is on screen. */
   const confirm = async () => {
     try {
       if (editing) {
         if (!draft.title.trim()) { toast("error", "The title cannot be empty"); return; }
-        await api.patch(`/api/bug-reports/${id}`, { ...draft, steps: draft.steps.split("\n").map((s) => s.trim()).filter(Boolean) });
+        await api.patch(`/api/bug-reports/${id}`, { ...draft, steps: stepsBody(draft.steps) });
         setEditing(false);
       }
       // What the severity section shows is saved as the person's decision with the confirmation (both or neither). Nothing shown: nothing saved.
@@ -372,7 +373,7 @@ function BugDetail({ id, pid, onClose, onOpen }: { id: number; pid: string; onCl
           <div className="col" style={{ gap: 8 }}>
             <input className="input" aria-label="Title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
             <textarea className="textarea" aria-label="Description" rows={4} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder="Description" />
-            <textarea className="textarea" aria-label="Steps, one per line" rows={4} value={draft.steps} onChange={(e) => setDraft({ ...draft, steps: e.target.value })} placeholder="Steps, one per line" />
+            <div className="field"><div className="section-label">Steps</div><StepsEditor rows={draft.steps} onChange={(steps) => setDraft({ ...draft, steps })} /></div>
             <textarea className="textarea" aria-label="Expected result" rows={2} value={draft.expected} onChange={(e) => setDraft({ ...draft, expected: e.target.value })} placeholder="Expected result" />
             <textarea className="textarea" aria-label="Actual result" rows={2} value={draft.actual} onChange={(e) => setDraft({ ...draft, actual: e.target.value })} placeholder="Actual result" />
             <div className="row"><input className="input grow" aria-label="Environment" value={draft.environment} onChange={(e) => setDraft({ ...draft, environment: e.target.value })} placeholder="Environment" /><input className="input grow" aria-label="URL" value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} placeholder="URL" /></div>
@@ -383,7 +384,7 @@ function BugDetail({ id, pid, onClose, onOpen }: { id: number; pid: string; onCl
             <div className="row"><h2 style={{ margin: 0, fontSize: "var(--fs-lg)", overflowWrap: "anywhere" }}>{b.title}</h2><span className="spacer" /><Button needs="tester" size="sm" onClick={startEdit}><Pencil size={12} /> Edit</Button></div>
             {b.editedAt && <div className="faint" style={{ fontSize: "var(--fs-sm)" }}>You edited this {timeAgo(b.editedAt)}. A later import will not overwrite it without asking.</div>}
             {field("Description", b.description)}
-            {b.steps.length > 0 && <div className="field"><div className="section-label">Steps</div><ol style={{ margin: 0, paddingLeft: 20 }}>{b.steps.map((s, i) => <li key={i} style={{ overflowWrap: "anywhere" }}>{s}</li>)}</ol></div>}
+            {b.stepRows.length > 0 && <div className="field"><div className="section-label">Steps</div><StepsTable rows={b.stepRows} /></div>}
             {field("Expected result", b.expected)}
             {field("Actual result", b.actual)}
             {field("Environment", b.environment)}
