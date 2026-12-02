@@ -25,6 +25,7 @@ TOOL_ACTIONS = {
     "loadtest": {"plan", "run"},
     "cookies": None,  # takes flags only
     "apiprobe": None,  # flags only, and only in write mode (it sends)
+    "login": None,  # the request number only: it fetches the test account itself and never prints it
 }
 READ_TOOLS = {"navigate", "snapshot", "resize", "console_messages", "network_requests", "network_request", "find", "take_screenshot", "type", "handle_dialog", "wait_for"}
 ACT_TOOLS = {"click", "fill_form", "select_option", "press_key", "hover", "navigate_back"}

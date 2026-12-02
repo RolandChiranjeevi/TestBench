@@ -108,8 +108,9 @@ Request 12 · Checkout: discover
 Target:        https://staging.example.com/   (production: no, as chosen in the request)
 Mode:          read-only. I navigate, take snapshots, and fill in form fields to see their rules, but I never send a form:
                no clicks, no Enter, and I never log in myself.
-Login:         If the address has a login, I stop once and ask you to log in yourself in the browser window (or to
-               skip it), so that what is behind it is looked at too. After that I still only read.
+Login:         If the project has a test account (Settings, Agent), a script logs the browser in with it before I start,
+               and I never see the password. Otherwise, or if that fails, I stop once and ask you to log in yourself
+               in the browser window (or to skip it), so that what is behind it is looked at too. After that I still only read.
                (You chose "act on the target": this discover is read-only. The writing one is a separate choice.)
 Looking at:    every page of this address I can reach (the same site with or without www., or on https), at desktop, tablet
                and mobile size; a safety ceiling of 100 pages and 5000 browser calls, only for a site with no end
@@ -154,7 +155,11 @@ that acts in a page or runs code. The last two can read files and run code (`../
   redirect (another domain, another subdomain, another port) stops as above.
 - **How far.** Every page you can reach, up to the safety ceiling of 100 pages and 5000 browser calls in all, and the sizes the user confirmed: desktop 1440×900, tablet 820×1180, mobile 390×844 (`browser_resize`). At most 3 attempts per
   call, and no retry after a refusal such as 401, 403 or 429 (rule 6).
-- **Login.** Open the address first (a navigation and a snapshot). If it shows a login, or sends you to one, and neither the confirmation nor the user's reply said that they are logged in or
+- **Login.** **First the stored test account**, before your first browser call (the browser holds its profile once it has started): run
+  `python3 -I testpilot/tools/login.py <request number>` (with `--project <name>` when the helper needed it), and show the line it prints as printed. `login: done` means a fixed script has
+  logged the browser in with the project's test account (Settings, Agent): you never see the password, and you do not stop for the login; open a page that needs it to see that it
+  worked, and go on. `login: none` (no account, a production address, another site) or `login: failed` means: do as below.
+  Open the address (a navigation and a snapshot). If it shows a login, or sends you to one, and neither the confirmation nor the user's reply said that they are logged in or
   that you should skip it, **stop once, before you look further**, so that the area behind it is looked at too (live run #42 saw only the login page). If the address shows no login and you
   meet one later, stop **once** then. Say what you found, ask the user to **log in themselves in the browser window**, with an account they can lose or reset, and to tell you to go on in a
   new message, or to say "skip"; end with `` **Log in in the browser window, then reply `go on`. Or reply `skip`.** `` (rule 14). If they skip, note the area as a coverage gap and carry on.
