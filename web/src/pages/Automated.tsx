@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Download, Link2, Search, Sparkles } from "lucide-react";
+import { Bot, Link2, Search, Sparkles } from "lucide-react";
 import { api, formatDuration, timeAgo, type AutomatedTest, type CaseSummary, type Project } from "../api";
 import { Empty, FrameworkBadge, StatusIcon, useToast, ListSkeleton } from "../components/ui";
 import { InsightsPage, ViewTabs } from "./Insights";
@@ -9,13 +9,13 @@ import { RequestsPage } from "./AgentRequests";
 import { SpecsPage } from "./Specs";
 import { Button } from "../components/Button";
 import { useCan } from "../components/Access";
+import { ImportHint } from "../importLink";
 
 type Filter = "all" | "unlinked" | "failing" | "flaky";
 
 export function AutomatedPage() {
   const canEdit = useCan("tester");
   const { pid } = useParams();
-  const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
@@ -80,7 +80,6 @@ export function AutomatedPage() {
             <Link2 size={14} /> Re-link by name
           </Button>
         )}
-        <Button onClick={() => navigate(`/p/${pid}/import`)}><Download size={14} /> Import results</Button>
       </div>
       <div className="toolbar">
         <div className="tabs" role="tablist">
@@ -110,7 +109,7 @@ export function AutomatedPage() {
           <Empty
             icon={<Bot size={20} />}
             title="No automated tests yet"
-            action={<Button variant="primary" onClick={() => navigate(`/p/${pid}/import`)}><Download size={14} /> Import results</Button>}
+            action={<ImportHint section="results" />}
           >
             Tests appear here once you import a Playwright, TestCafe or Selenium report. Put <code className="inline">@{key}-12</code> in a test title to link it to a case automatically.
           </Empty>

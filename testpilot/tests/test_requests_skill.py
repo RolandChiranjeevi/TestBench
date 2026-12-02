@@ -945,7 +945,7 @@ class ReleaseAndAuditTests(unittest.TestCase):
         p = self.run_it("complete", result_audit="8", note="x")
         self.assertEqual(json.loads(p.stdout.splitlines()[-1])["result_audit"], 8)
 
-    WARNING = "No Playwright report was handed in, and this request names 1 automated test and 2 spec files. A report can no longer be handed in now that the request is done. If you ran those tests, tell the user, who can import the report file under Import results. If you did not run them, ignore this."
+    WARNING = "No Playwright report was handed in, and this request names 1 automated test and 2 spec files. A report can no longer be handed in now that the request is done. If you ran those tests, tell the user, who can import the report file under Settings, Import. If you did not run them, ignore this."
 
     def test_complete_prints_the_warning_that_testbench_gives_for_a_run_request_finished_without_its_report(self):
         self.stub.body = {**self.stub.body, "warning": self.WARNING}
@@ -1128,7 +1128,7 @@ class RuleTests(unittest.TestCase):
     def test_the_report_goes_in_before_complete_and_a_warning_from_complete_is_shown_to_the_user(self):
         self.assertIn("hand the Playwright report in (step 6, `run`, 1a) **before** this step: once the request is Done, TestBench refuses the report (409)", TEXT)
         self.assertIn("If `complete` still prints a `warning`, no report was handed in: show it to the user as it is", TEXT)
-        self.assertIn("so that they can import it under **Import results**", TEXT)
+        self.assertIn("so that they can import it under **Settings, Import**", TEXT)
 
     def test_the_note_goes_on_standard_input_in_a_quoted_heredoc(self):
         self.assertIn("<<'NOTE_END'", TEXT)
@@ -1174,7 +1174,7 @@ class RuleTests(unittest.TestCase):
     def test_a_switched_off_answer_means_the_user_imports_the_file(self):
         self.assertIn("Agent results are switched off", TEXT)
         self.assertIn("nothing was sent and nothing is lost", TEXT)
-        self.assertIn("**Import results**", TEXT)
+        self.assertIn("**Settings, Import**", TEXT)
 
     def test_the_result_is_never_edited_to_get_it_through(self):
         self.assertIn("Do not edit the report to get it through", TEXT)

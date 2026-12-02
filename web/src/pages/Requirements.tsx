@@ -92,7 +92,6 @@ function RequirementsList({ tabStrip }: { tabStrip: ReactNode }) {
   const [priorityF, setPriorityF] = useState<"" | Priority>("");
   const [scope, setScope] = useState<Scope>("");
   const [creating, setCreating] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [approving, setApproving] = useState(false);
   const { data: cov } = useQuery({ queryKey: ["requirement-coverage", pid], queryFn: () => api.get<CoverageInfo>(`/api/projects/${pid}/requirements/coverage`) });
   const searchRef = useRef<HTMLInputElement>(null);
@@ -145,7 +144,6 @@ function RequirementsList({ tabStrip }: { tabStrip: ReactNode }) {
             <input ref={searchRef} className="input" placeholder="Search requirements" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search requirements" />
           </div>
           <a className={buttonClass("secondary", undefined, true)} href={`/api/projects/${pid}/agent/requirements?download=1`} title="Download the active requirements as a file for a test agent (read-only)" aria-label="Download requirements for the agent"><Download size={14} /></a>
-          <Button needs="tester" onClick={() => setImporting(true)}><Upload size={14} /> Import</Button>
           <Button needs="tester" variant="primary" onClick={() => setCreating(true)}><Plus size={14} /> New requirement <Kbd>C</Kbd></Button>
         </div>
         {tabStrip}
@@ -249,7 +247,6 @@ function RequirementsList({ tabStrip }: { tabStrip: ReactNode }) {
         </div>
         </>
       )}
-      {importing && <ImportRequirementsModal pid={pid!} onClose={() => setImporting(false)} />}
       {approving && <ApproveImportedModal pid={pid!} drafts={importedDrafts} onClose={() => setApproving(false)} />}
       {creating && <NewRequirementModal projectId={projectId} onClose={() => setCreating(false)} onCreated={select} />}
     </div>
@@ -722,7 +719,7 @@ function ApproveImportedModal({ pid, drafts, onClose }: { pid: string; drafts: R
 }
 
 /** Import requirements from a JSON file: a preview first, nothing is written until it is confirmed. */
-function ImportRequirementsModal({ pid, onClose }: { pid: string; onClose: () => void }) {
+export function ImportRequirementsModal({ pid, onClose }: { pid: string; onClose: () => void }) {
   const toast = useToast();
   const invalidate = useInvalidate();
   const fileRef = useRef<HTMLInputElement>(null);

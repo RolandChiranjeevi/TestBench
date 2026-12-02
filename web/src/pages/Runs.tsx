@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Download, GitBranch, Hand, Play, Plus } from "lucide-react";
+import { Bot, GitBranch, Hand, Play, Plus } from "lucide-react";
 import { api, formatDuration, passRate, timeAgo, type Milestone, type RunSummary, type RunTemplate } from "../api";
 import { CasePicker, useRunnableCases } from "../components/CasePicker";
 import { Empty, FrameworkBadge, Github, Kbd, Modal, ProgressBar, useHotkeys, useToast, ListSkeleton } from "../components/ui";
@@ -9,6 +9,7 @@ import { Badge, CiStatusBadge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { agentRunInfo, askedRunInfo } from "../agentruns";
 import { TemplateModal, TemplatesPanel, useTemplates } from "./Templates";
+import { ImportHint } from "../importLink";
 
 // "suites" is the tab of the runnable groups of cases (run templates). The tab and the suite filter are kept in the address, so that a link can open them.
 type Kind = "all" | "manual" | "automated" | "suites";
@@ -16,7 +17,6 @@ const KINDS: Kind[] = ["all", "manual", "automated", "suites"];
 
 export function RunsPage() {
   const { pid } = useParams();
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const kind: Kind = KINDS.includes(params.get("kind") as Kind) ? (params.get("kind") as Kind) : "all";
   const suiteFilter = params.get("suite") ?? "";
@@ -42,9 +42,6 @@ export function RunsPage() {
       <div className="topbar">
         <h1>Runs</h1>
         <span className="spacer" />
-        <Button onClick={() => navigate(`/p/${pid}/import`)}>
-          <Download size={14} /> Import results
-        </Button>
         <Button needs="tester" variant="primary" onClick={() => setCreating(true)}>
           <Plus size={14} /> New manual run <Kbd>C</Kbd>
         </Button>
@@ -79,7 +76,7 @@ export function RunsPage() {
             action={
               <div className="row">
                 <Button needs="tester" variant="primary" onClick={() => setCreating(true)}><Plus size={14} /> New manual run</Button>
-                <Button onClick={() => navigate(`/p/${pid}/import`)}><Download size={14} /> Import results</Button>
+                <ImportHint section="results" />
               </div>
             }
           >

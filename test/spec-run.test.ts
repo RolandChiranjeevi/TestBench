@@ -88,7 +88,7 @@ describe("the box in the spec card", () => {
   it("starts nothing: it has no button, no request and no link to a route that runs anything", () => {
     assert.ok(box.length > 500, "found the component");
     assert.doesNotMatch(box, /<Button|onClick|api\.|fetch\(|useMutation|\.post\(/);
-    assert.match(box, /to=\{`\/p\/\$\{pid\}\/import`\}/);
+    assert.match(box, /to=\{importPath\(pid!, "results"\)\}/, "it links to Settings, Import");
   });
 
   it("says that TestBench does not run tests and has not checked the test, and never calls it correct, passing or verified", () => {

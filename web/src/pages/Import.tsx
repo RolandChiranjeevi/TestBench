@@ -7,21 +7,15 @@ import { Github, Modal, useConfirm, useToast } from "../components/ui";
 import { Button, buttonClass } from "../components/Button";
 import { useCan } from "../components/Access";
 
-export function ImportPage() {
+/** Automated results, from a file or from GitHub, and how to set CI up: the first part of Settings, Import (it was a page of its own before 2026-12-01). */
+export function ImportResults() {
   return (
     <>
-      <div className="topbar">
-        <h1>Import results</h1>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(420px, 100%), 1fr))", gap: 16, alignItems: "start" }}>
+        <UploadCard />
+        <GithubCard />
       </div>
-      <div className="content">
-        <div style={{ padding: 20, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(420px, 100%), 1fr))", gap: 16, alignItems: "start", maxWidth: 1400 }}>
-          <UploadCard />
-          <GithubCard />
-        </div>
-        <div style={{ padding: "0 20px 32px", maxWidth: 1400 }}>
-          <SetupGuide />
-        </div>
-      </div>
+      <SetupGuide />
     </>
   );
 }

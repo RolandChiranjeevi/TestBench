@@ -138,7 +138,7 @@ describe("the tools", () => {
   });
 
   it("update_request_status done hands TestBench's warning about a missing report on as it is, and the tool texts say that the report goes in before done", async () => {
-    const warning = "No Playwright report was handed in, and this request names 1 automated test and 2 spec files. A report can no longer be handed in now that the request is done. If you ran those tests, tell the user, who can import the report file under Import results. If you did not run them, ignore this.";
+    const warning = "No Playwright report was handed in, and this request names 1 automated test and 2 spec files. A report can no longer be handed in now that the request is done. If you ran those tests, tell the user, who can import the report file under Settings, Import. If you did not run them, ignore this.";
     const mcp = await connect(fake(() => ({ id: 12, status: "done", warning })).client);
     const r = await call(mcp, "testbench_update_request_status", { request_id: 12, status: "done" });
     assert.equal(r.isError, undefined, "done is not blocked");

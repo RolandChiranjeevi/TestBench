@@ -313,7 +313,7 @@ describe("release and complete after a report", () => {
 });
 
 describe("complete when no report was handed in", () => {
-  const WARNING = (names: string) => `No Playwright report was handed in, and this request names ${names}. A report can no longer be handed in now that the request is done. If you ran those tests, tell the user, who can import the report file under Import results. If you did not run them, ignore this.`;
+  const WARNING = (names: string) => `No Playwright report was handed in, and this request names ${names}. A report can no longer be handed in now that the request is done. If you ran those tests, tell the user, who can import the report file under Settings, Import. If you did not run them, ignore this.`;
   const resultFor = (p: { id: number }, r: { id: number }, t: ReturnType<typeof agent>, ...cases: { id: number }[]) =>
     reportCaseResults(p.id, r.id, t, IP, caseResultsBody.parse({ results: cases.map((c) => ({ caseId: c.id, status: "passed" })) }));
 

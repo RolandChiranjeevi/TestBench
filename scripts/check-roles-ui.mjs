@@ -97,9 +97,9 @@ for (const [who, label] of [["owner", "Owner"], ["admin", "Admin"], ["tester", "
 
 // Settings tabs and the members page.
 const TABS = {
-  owner: ["Agent access", "Project", "Members", "Data", "Keyboard shortcuts", "Account"],
-  admin: ["Agent access", "Project", "Members", "Keyboard shortcuts", "Account"],
-  tester: ["Members", "Keyboard shortcuts", "Account"],
+  owner: ["Agent access", "Project", "Import", "Members", "Data", "Keyboard shortcuts", "Account"],
+  admin: ["Agent access", "Project", "Import", "Members", "Keyboard shortcuts", "Account"],
+  tester: ["Import", "Members", "Keyboard shortcuts", "Account"],
   viewer: ["Members", "Keyboard shortcuts", "Account"],
 };
 for (const who of Object.keys(TABS)) {
@@ -111,6 +111,21 @@ for (const who of Object.keys(TABS)) {
   check(`${who}: email column ${admin ? "shown" : "hidden"}`, (await page.getByRole("columnheader", { name: "Email" }).count()) === (admin ? 1 : 0));
   check(`${who}: add-member form ${admin ? "shown" : "hidden"}`, (await page.getByText("Add someone who has an account").count()) === (admin ? 1 : 0));
   check(`${who}: invitation form ${admin ? "shown" : "hidden"}`, (await page.getByText("Invite someone who has no account").count()) === (admin ? 1 : 0));
+  await close();
+}
+{ // every import is in Settings, Import (UI round 2026-12-01): the old address leads there, a tester sees the three imports, and no page has an import button of its own
+  const { page, close } = await open("tester", `/p/${A}/import`);
+  check("imports: the old Import results address opens Settings, Import", await eventually(async () => page.url().endsWith(`/p/${A}/settings/import`)));
+  check("imports: a tester sees the audit package, requirements and automated results, and may use them", await eventually(async () =>
+    (await page.locator("section#audit, section#requirements, section#results").count()) === 3 &&
+    (await page.getByRole("button", { name: "Import audit package" }).isEnabled()) && (await page.getByRole("button", { name: "Import requirements" }).isEnabled())));
+  await page.getByRole("button", { name: "Import requirements" }).click();
+  check("imports: Import requirements opens its dialog", await eventually(async () => (await page.getByRole("dialog").count()) === 1 && (await page.getByRole("dialog").innerText()).includes("Import requirements")));
+  for (const [where, name] of [["runs", "Import results"], ["automated", "Import results"], ["bugs", "Import audit package"], ["manual-tests", "Import audit package"], ["requirements", /^Import/]]) {
+    await page.goto(`${BASE}/p/${A}/${where}`);
+    await page.locator("main h1").first().waitFor({ timeout: 10_000 });
+    check(`imports: ${where} has no import button of its own`, (await page.getByRole("button", { name }).count()) === 0);
+  }
   await close();
 }
 { // a viewer who types the address of a tab that is not theirs gets an explanation, not an error
@@ -238,13 +253,14 @@ for (const who of Object.keys(TABS)) {
   const content = JSON.stringify({ format: "testbench-requirements", version: 1, project: key, requirements: [
     { id: "UI-IMP-1", title: "Imported by the UI check, one", status: "active" }, { id: "UI-IMP-2", title: "Imported by the UI check, two", status: "approved" },
   ] });
-  const { page, close } = await open("tester", `/p/${A}/requirements`);
-  await page.getByRole("button", { name: /^Import/ }).click();
+  const { page, close } = await open("tester", `/p/${A}/settings/import#requirements`); // every import is in Settings, Import (2026-12-01)
+  await page.getByRole("button", { name: "Import requirements" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.locator('input[type="file"]').setInputFiles({ name: "ui-check.json", mimeType: "application/json", buffer: Buffer.from(content) });
   check("import: the preview says they become drafts", await eventually(async () => /2 new requirements are added as drafts/.test(await dialog.innerText())));
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await page.getByText(/Imported: 2 new \(2 as drafts\)/).first().waitFor({ timeout: 10_000 });
+  await page.goto(`${BASE}/p/${A}/requirements`);
   const banner = page.getByRole("button", { name: /^Review and approve \d+ requirements?$/ });
   check("import: a button to review and approve appears", await eventually(async () => (await banner.count()) === 1));
   const status = async () => (await call("GET", `/api/projects/${A}/requirements`, undefined, owner)).json.filter((r) => r.external_id?.startsWith("UI-IMP-")).map((r) => `${r.status}:${r.origin}`);
@@ -817,7 +833,7 @@ for (const who of Object.keys(TABS)) {
   const box = scard.getByRole("region", { name: "Run it yourself" });
   check("run it yourself: after Apply the box says TestBench runs nothing, gives the exact command, where the file goes and how to point it at the app, and links to Import", await eventually(async () => {
     const t = await box.innerText();
-    return t.includes("TestBench does not run tests") && t.includes(`npx playwright test ${fileName}`) && t.includes("testDir") && t.includes("baseURL") && (await box.getByRole("link", { name: "open Import" }).getAttribute("href")) === `/p/${A}/import`;
+    return t.includes("TestBench does not run tests") && t.includes(`npx playwright test ${fileName}`) && t.includes("testDir") && t.includes("baseURL") && (await box.getByRole("link", { name: "open Settings → Import" }).getAttribute("href")) === `/p/${A}/settings/import#results`;
   }));
   check("run it yourself: while test.fixme is in the text it warns that the test is not runnable yet, and offers no button", await eventually(async () => (await box.innerText()).includes("Not runnable yet") && !(await box.innerText()).includes("Runnable test") && (await box.getByRole("button").count()) === 0));
   const got = await fetch(`${BASE}/api/automation-suggestions/${(await specs())[0].id}/spec`, { headers: { ...HDR, Cookie: `tb_sid=${cookies.tester}` } });

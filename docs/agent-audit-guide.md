@@ -41,7 +41,7 @@ requirements with `requirement_id`, `title`, `source`, `readiness` and `acceptan
 
    Fix what it prints under `error:` and run it again. Do not hand-write `sha256` or `size`.
 5. For a manual upload, add `--zip path/to/audit.zip` to the same command (it only writes the zip when the package checked out). The person then
-   imports the zip, or the folder, under **Bug reports, Import audit package**, and sees a preview before anything is stored.
+   imports the zip, or the folder, under **Settings, Import, Import audit package**, and sees a preview before anything is stored.
 6. For a repeated audit, add `--previous path/to/earlier/folder` to the check. It lists which ids are the same, which are new and which are not repeated.
 
 ## Stable ids: how a repeat becomes a revision, not a duplicate

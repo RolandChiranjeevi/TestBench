@@ -11,7 +11,6 @@ import { RunsPage } from "./pages/Runs";
 import { LoadReportPage } from "./pages/LoadReport";
 import { RunDetailPage } from "./pages/RunDetail";
 import { AutomatedPage } from "./pages/Automated";
-import { ImportPage } from "./pages/Import";
 import { DashboardPage } from "./pages/Dashboard";
 import { ReportsPage } from "./pages/Reports";
 import { SettingsPage } from "./pages/Settings";
@@ -353,7 +352,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="runs/:runId" element={<RunDetailPage />} />
               <Route path="requests/:requestId/load" element={<LoadReportPage />} />
               <Route path="automated" element={<AutomatedPage />} />
-              <Route path="import" element={<ImportPage />} />
+              <Route path="import" element={<Navigate to="../settings/import" replace />} />
               <Route path="bugs" element={<BugReportsPage />} />
               <Route path="manual-tests" element={<ManualTestsPage />} />
               <Route path="test-plan" element={<TestPlanPage />} />

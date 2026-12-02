@@ -468,7 +468,7 @@ function missingReport(cur: Row): { warning?: string } {
   const specs = cases.reduce((n, c) => n + c.specFiles.length, 0);
   if (!tests && !specs) return {};
   const names = [tests ? `${tests} automated test${tests === 1 ? "" : "s"}` : "", specs ? `${specs} spec file${specs === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
-  return { warning: `No Playwright report was handed in, and this request names ${names}. A report can no longer be handed in now that the request is done. If you ran those tests, tell the user, who can import the report file under Import results. If you did not run them, ignore this.` };
+  return { warning: `No Playwright report was handed in, and this request names ${names}. A report can no longer be handed in now that the request is done. If you ran those tests, tell the user, who can import the report file under Settings, Import. If you did not run them, ignore this.` };
 }
 
 /**

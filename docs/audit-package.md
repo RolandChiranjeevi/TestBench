@@ -15,8 +15,8 @@ If you write the agent that produces packages, read [agent-audit-guide.md](agent
 
 | Way | How |
 |---|---|
-| **Upload** | **Bug reports, Import audit package**: choose a zip, or choose the folder. You see a preview (what is new, unchanged, changed, which files or references have problems) and nothing is written until you click **Import as proposals**. |
-| **GitHub** | Upload the package as a workflow artifact **named `testbench-audit-<anything>`** (the name of the artifact, not of the workflow or step). With automatic import switched on for the repository (Import results) **and the uploading workflow named under "Workflows allowed to deliver audit packages"**, Testbench picks it up on its next check and imports it as proposals without any further approval. |
+| **Upload** | **Settings, Import, Import audit package**: choose a zip, or choose the folder. You see a preview (what is new, unchanged, changed, which files or references have problems) and nothing is written until you click **Import as proposals**. |
+| **GitHub** | Upload the package as a workflow artifact **named `testbench-audit-<anything>`** (the name of the artifact, not of the workflow or step). With automatic import switched on for the repository (Settings, Import) **and the uploading workflow named under "Workflows allowed to deliver audit packages"**, Testbench picks it up on its next check and imports it as proposals without any further approval. |
 
 ```yaml
 - uses: actions/upload-artifact@v4
