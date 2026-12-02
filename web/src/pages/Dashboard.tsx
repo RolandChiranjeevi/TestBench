@@ -1,13 +1,67 @@
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, FlaskConical, Play, Sparkles } from "lucide-react";
-import { api, formatDuration, passRate, timeAgo, type Dashboard, type TestStat } from "../api";
+import { Bot, FlaskConical, Gauge, Play, Sparkles } from "lucide-react";
+import { api, formatDuration, passRate, timeAgo, type AgentRequest, type Dashboard, type LoadTrendPoint, type TestStat } from "../api";
 import { Empty, FrameworkBadge, PriorityIcon, ProgressBar, StatusIcon, ListSkeleton } from "../components/ui";
-import { CoverageBar, TrendChart } from "../components/charts";
+import { CoverageBar, LoadTrendChart, TrendChart } from "../components/charts";
 import { useObservationSummary } from "../observations";
 import { Button } from "../components/Button";
 import { Badge } from "../components/Badge";
+import { dashboardRequests } from "../dashboardRequests";
+import { statusOf } from "../requestStatus";
+import { useAgentRequests } from "../useAgentRequests";
+import { KIND_LABEL, RequestButtons } from "./AgentRequests";
+
+const cardHeader = { fontSize: "var(--fs-md)" } as const;
+const allLink = { margin: "-4px -6px -4px auto", padding: "4px 6px", color: "var(--accent-text)", fontSize: "var(--fs-sm)", fontWeight: 400 } as const;
+
+/** What has been asked of a test agent: what is open, and what finished last. A row opens the Requests tab, or a finished load test's report. */
+function RequestsCard({ requests }: { requests: AgentRequest[] }) {
+  const { pid } = useParams();
+  const rows = dashboardRequests(requests);
+  return (
+    <div className="card" data-dashboard-requests>
+      <div className="card-header" role="heading" aria-level={2} style={cardHeader}>
+        <Bot size={14} /> Requests to a test agent
+        <Link to={`/p/${pid}/automated?view=requests`} style={allLink}>All {requests.length}</Link>
+      </div>
+      {rows.map((r) => {
+        const s = statusOf(r);
+        const to = r.kind === "loadtest" && r.loadVerdict ? `/p/${pid}/requests/${r.id}/load` : `/p/${pid}/automated?view=requests`;
+        return (
+          <Link key={r.id} to={to} className="row" style={{ padding: "6px 16px", minHeight: 38, borderBottom: "1px solid var(--border)", gap: 8, flexWrap: "wrap" }} data-request={r.id}>
+            <Badge tone={s.tone} title={s.title}>{s.label}</Badge>
+            <span className="muted mono">#{r.id}</span>
+            {r.name && <span style={{ fontWeight: 600, overflowWrap: "anywhere", minWidth: 0 }}>{r.name}</span>}
+            <span>{KIND_LABEL[r.kind]}</span>
+            <span className="faint truncate grow" style={{ minWidth: 0 }}>{r.kind === "discover" || r.kind === "loadtest" || r.kind === "run" ? r.targetUrl : r.runId ? `Run #${r.runId}` : ""}</span>
+            <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>{timeAgo(r.finishedAt ?? r.claimedAt ?? r.createdAt)}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The last load tests with a result: p95 per test, coloured by verdict. A bar opens that test's report. */
+function LoadTestsCard({ tests }: { tests: LoadTrendPoint[] }) {
+  const { pid } = useParams();
+  const navigate = useNavigate();
+  return (
+    <div className="card" data-dashboard-load>
+      <div className="card-header" role="heading" aria-level={2} style={cardHeader}>
+        <Gauge size={14} /> Load tests <span className="faint" style={{ fontWeight: 400 }}>p95 of the last {tests.length}</span>
+      </div>
+      <div className="card-body" style={{ maxWidth: 760 }}>
+        <LoadTrendChart
+          bars={tests.map((x) => ({ id: x.id, label: x.name || `#${x.id}`, target: x.targetUrl, date: x.finishedAt, verdict: x.verdict, p95Ms: x.p95Ms, errorRate: x.errorRate, rps: x.rps, vus: x.vus }))}
+          onOpen={(id) => navigate(`/p/${pid}/requests/${id}/load`)}
+        />
+      </div>
+    </div>
+  );
+}
 
 function Delta({ cur, prev }: { cur: number | null; prev: number | null }) {
   if (cur == null || prev == null) return null;
@@ -70,24 +124,36 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const { data: d, isLoading } = useQuery({ queryKey: ["dashboard", pid], queryFn: () => api.get<Dashboard>(`/api/projects/${pid}/dashboard`) });
   const { data: obs } = useObservationSummary(pid); // the same figure as the badge in the sidebar
+  const { data: requests } = useAgentRequests();
 
   if (isLoading || !d) return <div className="content"><ListSkeleton rows={8} /></div>;
   const s = d.summary;
   const key = d.project.key;
   const hasRuns = d.automatedRuns.length + d.manualRuns.length > 0;
+  const hasTests = hasRuns || s.cases > 0;
+  // The agent's part shows even before there is a test case or a run: a discover is often the first thing done in a project.
+  const requestsCard = requests && requests.length > 0 ? <RequestsCard requests={requests} /> : null;
+  const loadCard = d.loadTests.length > 0 ? <LoadTestsCard tests={d.loadTests} /> : null;
 
   return (
     <>
       <div className="topbar">
         <h1>Dashboard</h1>
         <span className="spacer" />
-        <Button variant="primary" onClick={() => navigate(`/p/${pid}/reports`)}>Sprint reports</Button>
+        <RequestButtons />
+        <Button onClick={() => navigate(`/p/${pid}/reports`)}>Sprint reports</Button>
       </div>
       <div className="content">
-        {!hasRuns && s.cases === 0 ? (
-          <Empty icon={<FlaskConical size={20} />} title="Nothing to show yet">Write some test cases and run them, or import automated results, and the dashboard fills in.</Empty>
+        {!hasTests && !requestsCard && !loadCard ? (
+          <Empty icon={<FlaskConical size={20} />} title="Nothing to show yet">Ask a test agent for a discover, write some test cases and run them, or import automated results, and the dashboard fills in.</Empty>
+        ) : !hasTests ? (
+          <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16, maxWidth: 1400 }}>
+            {requestsCard}
+            {loadCard}
+          </div>
         ) : (
           <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16, maxWidth: 1400 }}>
+            {requestsCard}
             <div className="dash-tiles">
               <Stat
                 label="Automated pass rate"
@@ -163,6 +229,8 @@ export function DashboardPage() {
                 )}
               </div>
             </div>
+
+            {loadCard}
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: 16, alignItems: "start" }}>
               <TestTable title="Most failing" rows={d.mostFailing} empty="No failing tests in the last 10 runs." metric={(t) => <>{t.failures}/{t.runs} failed</>} />

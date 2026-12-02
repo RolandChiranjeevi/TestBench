@@ -19,7 +19,25 @@ import { ViewTabs } from "./Insights";
 // What people ask a test agent to do. Testbench starts nothing: a request waits until an agent with a request token takes it, in the person's own environment, and
 // the agent keeps its own stops (it asks before it tests, and a production target needs two confirmations). What it finds comes in through the import as proposals.
 
-const KIND_LABEL = { discover: "Discover", rerun: "Re-run failed tests", run: "Run test cases", loadtest: "Load test" } as const;
+export const KIND_LABEL = { discover: "Discover", rerun: "Re-run failed tests", run: "Run test cases", loadtest: "Load test" } as const;
+
+/** The two ways to ask an agent for something new, with their dialogs. On the Requests tab and on the Dashboard (Dec 1: the buttons were hidden under Automated tests). */
+export function RequestButtons() {
+  const [asking, setAsking] = useState(false);
+  const [askingLoad, setAskingLoad] = useState(false);
+  return (
+    <>
+      <Button needs="tester" variant="primary" onClick={() => setAsking(true)} title="Ask a test agent to look at a web address and propose what to test">
+        <Plus size={14} /> Request discover
+      </Button>
+      <Button needs="admin" onClick={() => setAskingLoad(true)} title="Ask a test agent to run a small, bounded load test against a local or private address">
+        <Plus size={14} /> Request load test
+      </Button>
+      {asking && <DiscoverModal onClose={() => setAsking(false)} />}
+      {askingLoad && <LoadTestModal onClose={() => setAskingLoad(false)} />}
+    </>
+  );
+}
 
 /** The Requests tab of Automated tests. */
 export function RequestsPage() {
@@ -27,8 +45,7 @@ export function RequestsPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const { data: requests } = useAgentRequests();
-  const [asking, setAsking] = useState(false);
-  const [askingLoad, setAskingLoad] = useState(false);
+  const [asking, setAsking] = useState(false); // the empty list's own button
   const cancel = useMutation({
     mutationFn: (id: number) => api.post<AgentRequest>(`/api/agent-requests/${id}/cancel`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["agent-requests", pid] }); toast("success", "Request cancelled"); },
@@ -47,12 +64,7 @@ export function RequestsPage() {
         <h1>Automated tests</h1>
         <ViewTabs view="requests" />
         <span className="spacer" />
-        <Button needs="tester" variant="primary" onClick={() => setAsking(true)} title="Ask a test agent to look at a web address and propose what to test">
-          <Plus size={14} /> Request discover
-        </Button>
-        <Button needs="admin" onClick={() => setAskingLoad(true)} title="Ask a test agent to run a small, bounded load test against a local or private address">
-          <Plus size={14} /> Request load test
-        </Button>
+        <RequestButtons />
       </div>
       <div className="content">
         <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12, maxWidth: 900 }}>
@@ -71,7 +83,6 @@ export function RequestsPage() {
         </div>
       </div>
       {asking && <DiscoverModal onClose={() => setAsking(false)} />}
-      {askingLoad && <LoadTestModal onClose={() => setAskingLoad(false)} />}
     </>
   );
 }

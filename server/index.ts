@@ -51,7 +51,7 @@ import { agentCredentialKind, agentProposalsEnabled, authenticateProposeToken, c
 import { approveProposal, createProposals, editProposal, getProposal, listProposals, rejectProposal } from "./reqproposals.ts";
 import { actorName, actorUserId, getDisplayName, setDisplayName } from "./actor.ts";
 import { accountsState, AccountError, audit, revokeAllSessions, updateProfile } from "./accounts.ts";
-import { agentRequestOfRun, agentResultsEnabled, cancelRequest, claimRequest, completeRequest, createRequest, getLoadResult, listRequests, pendingForAgent, releaseRequest, RESULT_LIMITS, runNextRequest, setAgentResultsEnabled, submitLoadResult, submitResult } from "./agentrequests.ts";
+import { agentRequestOfRun, agentResultsEnabled, cancelRequest, loadTrend, claimRequest, completeRequest, createRequest, getLoadResult, listRequests, pendingForAgent, releaseRequest, RESULT_LIMITS, runNextRequest, setAgentResultsEnabled, submitLoadResult, submitResult } from "./agentrequests.ts";
 import { LOAD_LIMITS } from "./loadtest.ts";
 import { authenticateRequestToken, createRequestToken, isAgentRequestRoute, listRequestTokens, revokeRequestToken } from "./requesttokens.ts";
 import type { TokenKind, TokenMaker } from "./tokens.ts";
@@ -2276,7 +2276,7 @@ app.post("/api/restore", async (req) => {
 
 app.get("/api/projects/:id/dashboard", (req) => {
   const id = idParam(req);
-  return { ...must(dashboardData(id) ?? undefined, "Project"), ...automationCandidates(id, 5), requirements: requirementSummary(id) };
+  return { ...must(dashboardData(id) ?? undefined, "Project"), ...automationCandidates(id, 5), requirements: requirementSummary(id), loadTests: loadTrend(id) };
 });
 
 // Flaky tests, test-time trend, slowdowns and manual cases worth automating next.

@@ -253,6 +253,13 @@ export interface Dashboard {
   slowest: TestStat[];
   failingCases: { id: number; number: number; title: string; priority: Priority; suite_name: string | null; status: Status; executed_at: string; run_title: string }[];
   bySuite: { name: string; cases: number; automated: number }[];
+  /** The last load tests with a result, oldest first (server/agentrequests.ts, loadTrend). */
+  loadTests: LoadTrendPoint[];
+}
+
+export interface LoadTrendPoint {
+  id: number; name: string; targetUrl: string; finishedAt: string; verdict: "pass" | "warning" | "fail"; outcome: string;
+  p95Ms: number; errorRate: number; rps: number; vus: number; durationSeconds: number;
 }
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
