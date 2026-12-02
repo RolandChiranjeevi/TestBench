@@ -69,7 +69,7 @@ A finding is never an approval. TestBench decides what it becomes, and the tool 
 
 | `kind` | Becomes | Fields |
 | --- | --- | --- |
-| `test_case` | a **draft** test case, marked as made by the agent (tag `agent-proposed`), in no folder | `title`, `description`, `preconditions`, `priority`, `steps` as `[{action, expected}]`, and optionally `planItem` (see below) |
+| `test_case` | a **draft** test case, marked as made by the agent (tag `agent-proposed`), in no folder | `title`, `description` (what the test does, what it verifies and why, not the steps again), `preconditions`, `priority`, `steps` as `[{action, expected}]`, and optionally `planItem` (see below) |
 | `bug_report` | a **proposed** bug report, with the agent's severity only as a suggestion | `title`, `description`, `steps` as `[string]`, `expected`, `actual`, `environment`, `url`, `severity` (`low` to `critical`) |
 | `observation` | an **observed** observation of the new kind *Exploratory* | `title`, `severity` (`info` to `critical`), `evidence`, `recommendation`, `source` |
 | `manual_test_suggestion` | a **proposed** manual test | `title`, `description`, `preconditions`, `priority`, `steps` as `[string]`, `expected`, `category` |
