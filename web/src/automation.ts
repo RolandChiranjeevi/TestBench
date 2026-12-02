@@ -1,13 +1,13 @@
 // What the screens say about automation and about how a suite has changed. Plain functions, so that the words can be tested without a browser.
 // The server derives the same thing for suites and runs (server/runsuites.ts, automationByCase); the case list has the two numbers it needs already.
 
-/** manual: no automated test is linked to the case. automated: tests are linked and the case has no manual steps. both: tests are linked and it has steps. */
-export type Automation = "manual" | "automated" | "both";
+/** manual: no automated test is linked to the case. automated: at least one is. A case is one or the other; its steps describe what the test does and do not change this. */
+export type Automation = "manual" | "automated";
 
-export const AUTOMATION_LABEL: Record<Automation, string> = { manual: "Manual", automated: "Automated", both: "Manual + automated" };
+export const AUTOMATION_LABEL: Record<Automation, string> = { manual: "Manual", automated: "Automated" };
 
-export function automationOf(c: { automated_count: number; step_count: number }): Automation {
-  return c.automated_count === 0 ? "manual" : c.step_count > 0 ? "both" : "automated";
+export function automationOf(c: { automated_count: number }): Automation {
+  return c.automated_count === 0 ? "manual" : "automated";
 }
 
 export interface LastAutomated {

@@ -37,13 +37,12 @@ export const BugWorkflowBadge = ({ value, ...p }: { value: BugWorkflow } & LookP
 export const CoverageBadge = ({ value, ...p }: { value: CoverageState } & LookProps) => <FromLook look={COVERAGE_LOOK[value]} {...p} />;
 
 /**
- * What the automated side knows about a case: Manual (no automated test is linked), Automated (tests are linked, no manual steps) or Manual + automated.
+ * What the automated side knows about a case: Manual (no automated test is linked) or Automated (at least one is). Never both.
  * Derived from the links, never set by hand. `compact` is for narrow lists: nothing for a manual case, and for the others the icon and the number of tests.
  */
 export function AutomationChip({ automation, tests, compact = false }: { automation: Automation; tests: number; compact?: boolean }) {
   if (automation === "manual") return compact ? null : <span className="chip" title="No automated test is linked to this case">{AUTOMATION_LABEL.manual}</span>;
-  const tail = automation === "both" ? "The case also has manual steps." : "The case has no manual steps.";
-  const title = `${tests} automated ${tests === 1 ? "test" : "tests"} linked. ${tail}`;
+  const title = `${tests} automated ${tests === 1 ? "test" : "tests"} linked.`;
   return (
     <span className="chip" title={title} aria-label={compact ? `${AUTOMATION_LABEL[automation]}: ${title}` : undefined}>
       <Bot size={11} aria-hidden="true" /> {compact ? tests : AUTOMATION_LABEL[automation]}

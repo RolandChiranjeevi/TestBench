@@ -252,7 +252,7 @@ describe("what the automated side knows about a case (information only, nothing 
     linkAutomated(p.id, auto.id, []);
     linkAutomated(p.id, auto.id, []);
     const m = automationByCase(p.id, [manual.id, both.id, auto.id]);
-    assert.deepEqual([m.get(manual.id)?.automation, m.get(both.id)?.automation, m.get(auto.id)?.automation], ["manual", "both", "automated"]);
+    assert.deepEqual([m.get(manual.id)?.automation, m.get(both.id)?.automation, m.get(auto.id)?.automation], ["manual", "automated", "automated"]);
     assert.deepEqual([m.get(manual.id)?.automatedTests, m.get(both.id)?.automatedTests, m.get(auto.id)?.automatedTests], [0, 1, 2]);
     assert.deepEqual([m.get(both.id)?.lastAutomated, m.get(auto.id)?.lastAutomated], [null, null], "linked but never run: no result to show");
     assert.equal(automationByCase(p.id, []).size, 0);
@@ -281,11 +281,11 @@ describe("what the automated side knows about a case (information only, nothing 
     const s = await createSuite(p.id, "Mixed", [both.id, manual.id]);
     const detail = (await call("GET", `/api/templates/${s.id}`)).body;
     const row = (n: number) => detail.cases.find((c: Json) => c.id === n);
-    assert.deepEqual([row(both.id).automation, row(both.id).automated_tests, row(both.id).last_automated.status, row(both.id).last_status], ["both", 1, "failed", "failed"]);
+    assert.deepEqual([row(both.id).automation, row(both.id).automated_tests, row(both.id).last_automated.status, row(both.id).last_status], ["automated", 1, "failed", "failed"]);
     assert.deepEqual([row(manual.id).automation, row(manual.id).last_automated, row(manual.id).last_status], ["manual", null, null]);
     const run = (await call("POST", `/api/templates/${s.id}/run`, {})).body;
     const results = (await call("GET", `/api/runs/${run.id}`)).body.results;
-    assert.deepEqual(results.map((r: Json) => [r.case_number, r.automation, r.last_automated?.status ?? null]), [[both.number, "both", "failed"], [manual.number, "manual", null]]);
+    assert.deepEqual(results.map((r: Json) => [r.case_number, r.automation, r.last_automated?.status ?? null]), [[both.number, "automated", "failed"], [manual.number, "manual", null]]);
     assert.ok(results.every((r: Json) => r.status === "untested"), "the automated result is information; the manual result is still to be given");
   });
 });

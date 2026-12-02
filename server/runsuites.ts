@@ -20,8 +20,8 @@ export class SuiteError extends Error {
   }
 }
 
-/** manual: no automated test is linked to the case. automated: tests are linked and the case has no manual steps. both: tests are linked and it has steps. */
-export type Automation = "manual" | "automated" | "both";
+/** manual: no automated test is linked to the case. automated: at least one is. A case is one or the other; its steps describe what the test does and do not change this. */
+export type Automation = "manual" | "automated";
 export interface LastAutomated {
   /** failed when any linked test last failed or was blocked, otherwise passed. */
   status: "passed" | "failed";
@@ -45,9 +45,6 @@ export function automationByCase(projectId: number, caseIds: number[]): Map<numb
   const ids = [...new Set(caseIds)];
   if (!ids.length) return out;
   const list = json(ids);
-  const steps = new Map(
-    (db.prepare("SELECT case_id, COUNT(*) AS n FROM case_steps WHERE case_id IN (SELECT value FROM json_each(?)) GROUP BY case_id").all(list) as { case_id: number; n: number }[]).map((r) => [r.case_id, r.n]),
-  );
   const tests = db
     .prepare("SELECT id, case_id FROM automated_tests WHERE project_id = ? AND case_id IN (SELECT value FROM json_each(?))")
     .all(projectId, list) as { id: number; case_id: number }[];
@@ -80,7 +77,7 @@ export function automationByCase(projectId: number, caseIds: number[]): Map<numb
     const automatedTests = count.get(id) ?? 0;
     const last = perCase.get(id);
     out.set(id, {
-      automation: automatedTests === 0 ? "manual" : (steps.get(id) ?? 0) > 0 ? "both" : "automated",
+      automation: automatedTests === 0 ? "manual" : "automated",
       automatedTests,
       lastAutomated: last ? { status: last.failed ? "failed" : "passed", at: last.at, runId: last.runId, tests: last.tests } : null,
     });
