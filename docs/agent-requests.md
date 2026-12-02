@@ -384,6 +384,7 @@ The plugin brings three things, so the permission lists below are not needed wit
 
 - **A hook that is the boundary while a request is taken** (`testpilot/hooks/guard.py`). `claim` writes a marker (`active.json` in the configuration folder) and `complete` or `release` removes it. Without a marker the hook decides nothing, so other work in a session with the plugin is not touched. With one, and only in the session that took the request, it **denies** `git`, `gh`, `cat`, `grep`, `head`, `tail`, `sed`, `find`, `ls`, inline python, reading `.env` and `.mcp.json`, the browser tools that run code, upload a file or drag, the tools that act in read mode, `filename` on any browser tool except a bug's two pictures, and in read mode a second typed value before the request list was read. It **allows without a prompt** the helpers' own commands, the browser tools the mode allows, and writing in the claim folder. Everything else asks as usual, and a deny in your own settings still wins. A marker older than six hours counts as left behind; one that cannot be read holds everything (delete it if no request is being worked on).
 - **Its own browser** (`testpilot/tools/browser.py`): Playwright MCP at a pinned version, with a profile of its own in `~/.testpilot/browser-profile`, where Chrome's password manager and leak check are off (their dialog stopped clicks on a demo site). The tools are named `mcp__plugin_testpilot_browser__browser_*`. The files the browser saves by itself (page snapshots, pictures without a name, console logs) go to `~/.testpilot/browser-output/`, which is emptied when the browser starts and when a request is completed or released: they can hold what a page shows, a demo password too. Without it they went to `.playwright-mcp/` of the folder Claude was started in, and stayed. If the folder has a `.mcp.json` with a Playwright server of its own, the skill uses that one instead, never both in one request.
+- **A stored test account** (Settings, Agent, admins only; one per project): before its first browser call a discover runs `testpilot/tools/login.py <request>`, which fetches the account from TestBench with the request token and logs the browser profile in through `login_browser.mjs`. The agent never sees the user name's value or the password: the account goes on standard input, and the tool prints only `login: done`, `none` or `failed`. TestBench hands it out only to the token that took a discover, never for a production address (chosen in the request, or `prod` in the host name), and only for a login address on the request's own site. With none stored, or when the login fails, the agent stops once and asks you to log in yourself. The password is sealed at rest and never shown again, but it is a rule and a seal, not a vault: anyone with the request token and a shell could fetch it, so use an account that can be lost or reset.
 - **The tools by the plugin's path**, so the folder you start in needs no copy of `testpilot/tools/`.
 
 The lists below are for a session without the plugin.
@@ -416,6 +417,7 @@ Put this in `.claude/settings.local.json` in the agent's folder, and start a **n
       "Bash(python3 -I testpilot/tools/request_call.py known:*)",
       "Bash(python3 -I testpilot/tools/request_call.py precheck:*)",
       "Bash(python3 -I testpilot/tools/cookies.py:*)",
+      "Bash(python3 -I testpilot/tools/login.py:*)",
       "Bash(python3 -I testpilot/tools/request_call.py complete:*)",
       "Bash(python3 -I testpilot/tools/spec_git.py check:*)",
       "Bash(python3 -I testpilot/tools/spec_git.py write:*)",
@@ -534,6 +536,7 @@ To let it run while you are away, use this list **instead of** the one above (it
       "Bash(python3 -I testpilot/tools/request_call.py known:*)",
       "Bash(python3 -I testpilot/tools/request_call.py precheck:*)",
       "Bash(python3 -I testpilot/tools/cookies.py:*)",
+      "Bash(python3 -I testpilot/tools/login.py:*)",
       "Bash(python3 -I testpilot/tools/request_call.py complete:*)",
       "Bash(python3 -I testpilot/tools/spec_git.py check:*)",
       "Bash(python3 -I testpilot/tools/spec_git.py write:*)",

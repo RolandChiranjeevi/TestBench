@@ -70,11 +70,12 @@ class Guard(unittest.TestCase):
         self.mark()
         for command in (f"{TOOL} list", f"{TOOL} findings 30 --findings {self.folder}/findings-1.json", "python3 -I testpilot/tools/request_call.py known 30",
                         f"python3 -I {ROOT}/testpilot/tools/cookies.py --url http://127.0.0.1:4310/ --folder audits/request-30/20261130-093256",
-                        f"{TOOL} complete 30 <<'NOTE_END'\nDiscover done: 1 plan item.\nNOTE_END", f"mkdir -p {self.folder}"):
+                        f"{TOOL} complete 30 <<'NOTE_END'\nDiscover done: 1 plan item.\nNOTE_END", f"mkdir -p {self.folder}",
+                        "python3 -I testpilot/tools/login.py 30", "python3 -I testpilot/tools/login.py 30 --project live"):
             with self.subTest(command=command[:60]):
                 self.assertEqual(self.call("Bash", command=command), "allow")
         for command in (f"{TOOL} list; rm -rf x", f"{TOOL} list > out.txt", f"{TOOL} delete 30", f"{TOOL} list <<'NOTE_END'\nx\nNOTE_END",
-                        "python3 -I /elsewhere/testpilot/tools/request_call.py list", f"{TOOL} complete 30 <<'NOTE_END'\nx\nNOTE_END\nrm -rf y", "npx playwright test"):
+                        "python3 -I /elsewhere/testpilot/tools/request_call.py list", "python3 -I testpilot/tools/login.py 30; echo x", "python3 -I testpilot/tools/login.py 30 > out.txt", f"{TOOL} complete 30 <<'NOTE_END'\nx\nNOTE_END\nrm -rf y", "npx playwright test"):
             with self.subTest(command=command[:60]):
                 self.assertIsNone(self.call("Bash", command=command), "not allowed here: the usual rules ask")
 

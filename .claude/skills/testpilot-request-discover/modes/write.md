@@ -117,8 +117,10 @@ Mode:          reading and writing. I may click, type and submit forms on this a
                or log in myself.
 Logout:        I press Logout last, so that you are logged out afterwards. Then I open a protected page by its address and try
                the login with a made-up wrong password, to see both refused.
-Login:         I never log in myself. If the address has a login, I stop once, before I do anything else, and ask
-               you to log in yourself in the browser window (or to skip it). If you are already logged in, say so when you answer.
+Login:         I never type a password. If the project has a test account (Settings, Agent), a script logs the browser
+               in with it before I start, and I never see the password. Otherwise, or if that fails, I stop once, before
+               I do anything else, and ask you to log in yourself in the browser window (or to skip it). If you are
+               already logged in, say so when you answer.
 Depth:         deep: each flow and each input class of a field tried at least 4 ways (quick 1, normal 2)
 Looking at:    every page of this address I can reach; a safety ceiling of 100 pages, 3000 actions (clicks, entries and
                selections) and 5000 browser calls (I stop when everything I can reach is done, or after 15 actions in a row that
@@ -166,7 +168,11 @@ Use the available Playwright MCP browser tools, and **only** these (**never** wi
   An action is one call of `browser_click`, `browser_type`, `browser_fill_form`, `browser_select_option`, `browser_press_key` or `browser_handle_dialog`. **A call that fails or is refused still
   counts** (rule 6: rejected attempts count against the limit), so count every try and not only what worked. At most 3 attempts per call, and no retry after a refusal such as 401, 403 or 429
   (rule 6). When the limit of actions is reached, stop acting and write what you have.
-- **Login.** Open the address first (a navigation and a snapshot are not actions). If it shows a login, or sends you to one, and neither the confirmation nor the user's reply said that they are
+- **Login.** **First the stored test account**, before your first browser call (the browser holds its profile once it has started): run
+  `python3 -I testpilot/tools/login.py <request number>` (with `--project <name>` when the helper needed it), and show the line it prints as printed. `login: done` means a fixed script has
+  logged the browser in with the project's test account (Settings, Agent): you never see the password, and you do not stop for the login; open a page that needs it to see that it
+  worked, and go on. `login: none` (no account, a production address, another site) or `login: failed` means: do as below.
+  Open the address (a navigation and a snapshot are not actions). If it shows a login, or sends you to one, and neither the confirmation nor the user's reply said that they are
   logged in or that you should skip it, **stop once, before any action**, so that the user can log in at the start and then leave. If the address shows no login and you meet one later (an account
   page that redirects to a login), stop **once** then. Say what you found, ask the user to **log in themselves in the browser window**, with an
   account they can lose or reset, and to tell you to go on in a new message, or to say "skip"; end with `` **Log in in the browser window, then reply `go on`. Or reply `skip`.** `` (rule 14). If they skip, note the area as a coverage gap and carry on. Stop for this **once**, not at every

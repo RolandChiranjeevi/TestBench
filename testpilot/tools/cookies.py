@@ -59,6 +59,17 @@ def profile_dir(mcp_json):
     raise Blocked("no Playwright server in .mcp.json")
 
 
+def browser_profile(mcp_json):
+    """The profile folder of the browser the agent uses: the Playwright server of this folder's .mcp.json, or else the TestPilot plugin's own (~/.testpilot/browser-profile). Blocked if neither."""
+    try:
+        return os.path.expanduser(profile_dir(mcp_json))
+    except Blocked as e:
+        folder_has_its_own = os.path.exists(mcp_json) and "no Playwright server" not in str(e)
+        if folder_has_its_own or not os.path.isdir(PLUGIN_PROFILE):
+            raise  # an .mcp.json with its own Playwright (isolated or broken) says which browser was used
+        return PLUGIN_PROFILE  # no Playwright of the folder: the TestPilot plugin's browser
+
+
 def host_matches(host_key, host):
     d = host_key.lstrip(".").lower()
     return host == d or (host_key.startswith(".") and host.endswith("." + d))
@@ -96,13 +107,7 @@ def main(argv=None):
         return 1
     since = datetime.strptime(m.group(1), "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
     try:
-        try:
-            prof = os.path.expanduser(profile_dir(a.mcp))
-        except Blocked as e:
-            folder_has_its_own = os.path.exists(a.mcp) and "no Playwright server" not in str(e)
-            if folder_has_its_own or not os.path.isdir(PLUGIN_PROFILE):
-                raise  # an .mcp.json with its own Playwright (isolated or broken) says which browser was used
-            prof = PLUGIN_PROFILE  # no Playwright of the folder: the TestPilot plugin's browser
+        prof = browser_profile(a.mcp)
         store = next((os.path.join(prof, s) for s in STORES if os.path.isfile(os.path.join(prof, s))), None)
         if not store:
             raise Blocked("no cookie store in the browser profile (not Chromium, or no page opened yet)")

@@ -139,7 +139,7 @@ class ConfirmationTests(unittest.TestCase):
                      "fill in a real password, a card number or a real person's data, upload a file, run code in a page",
                      "follow a link to another site, or log in myself.",
                      "I press Logout last, so that you are logged out afterwards. Then I open a protected page by its address and try the login with a made-up wrong password",
-                     "I never log in myself. If the address has a login, I stop once, before I do anything else, and ask you to log in yourself in the browser window (or to skip it). If you are already logged in, say so when you answer.",
+                     "I never type a password. If the project has a test account (Settings, Agent), a script logs the browser in with it before I start, and I never see the password. Otherwise, or if that fails, I stop once, before I do anything else, and ask you to log in yourself in the browser window (or to skip it). If you are already logged in, say so when you answer.",
                      "Depth: deep",
                      "every page of this address I can reach; a safety ceiling of 100 pages, 3000 actions (clicks, entries and selections) and 5000 browser calls",
                      "at most 300 plan items, 150 coverage gaps and 1000 findings",
@@ -192,7 +192,7 @@ class ActingRulesTests(unittest.TestCase):
         """The second live run never asked for a login: it noted login, register and pay as gaps. The user wants the agent to stop and ask, once, so that the area behind a login can be covered."""
         step3 = self.step3()
         self.assertIn("neither the confirmation nor the user's reply said that they are logged in or that you should skip it, **stop once, before any action**, so that the user can log in at the start and then leave.", step3)
-        self.assertIn("Open the address first (a navigation and a snapshot are not actions).", step3)
+        self.assertIn("Open the address (a navigation and a snapshot are not actions).", step3)
         self.assertIn("If the address shows no login and you meet one later (an account page that redirects to a login), stop **once** then.", step3)
         self.assertNotIn("after you have looked at the pages that need no login", step3)
         self.assertIn("or to say \"skip\"; end with `` **Log in in the browser window, then reply `go on`. Or reply `skip`.** `` (rule 14). If they skip, note the area as a coverage gap and carry on.", step3)
@@ -622,7 +622,7 @@ class PermissionsBlockTests(unittest.TestCase):
         spec_actions = {m.group(1) for r in bash if (m := re.fullmatch(r"python3 -I testpilot/tools/spec_git\.py ([a-z-]+):\*", r))}
         self.assertEqual(spec_actions, set(spec_git.ACTIONS), "exactly the actions of the spec tool that the skills run: check, write and (git mode pr only) push")
         known = {f"python3 -I testpilot/tools/request_call.py {a}:*" for a in actions} | {f"python3 -I testpilot/tools/spec_git.py {a}:*" for a in spec_actions}
-        self.assertEqual(sorted(set(bash) - known), ["mkdir -p audits/request-*", "python3 -I testpilot/tools/cookies.py:*"])
+        self.assertEqual(sorted(set(bash) - known), ["mkdir -p audits/request-*", "python3 -I testpilot/tools/cookies.py:*", "python3 -I testpilot/tools/login.py:*"])
         for ran in set(re.findall(r"request_call\.py ([a-z-]+)", TEXT)):
             self.assertIn(ran, actions, f"the skill runs `{ran}`, so the list must allow it")
         for ran in set(re.findall(r"spec_git\.py ([a-z-]+)", TEXT)):
@@ -729,7 +729,7 @@ class LoginFirstTests(unittest.TestCase):
         self.assertIn("so that the user can log in at the start and then leave", flat(TEXT))
 
     def test_opening_the_address_is_not_an_action_so_the_agent_can_see_whether_there_is_a_login(self):
-        self.assertIn("Open the address first (a navigation and a snapshot are not actions).", flat(TEXT))
+        self.assertIn("Open the address (a navigation and a snapshot are not actions).", flat(TEXT))
 
     def test_a_login_that_only_turns_up_later_still_gets_one_stop_and_never_a_stop_at_every_login(self):
         body = flat(TEXT)
@@ -766,6 +766,18 @@ class PassiveApiAndSecurityInTheWritingDiscoverTests(unittest.TestCase):
     def test_the_header_tool_is_allowed_only_for_the_response_headers(self):
         self.assertIn("`browser_network_request` (**only** with `part: \"response-headers\"`, or `part: \"response-body\"` for the page's own HTML before the login, as `checks/page-html.md` allows)", flat(TEXT))
         self.assertIn("and **only** these (**never** with `filename`, except for the two pictures of a bug", flat(TEXT))
+
+
+
+class StoredTestAccount(unittest.TestCase):
+    """The same login script as in read mode: before the first browser call, and the agent never types or sees the password."""
+
+    def test_the_login_script_runs_first_and_its_answer_decides_whether_to_stop(self):
+        for must in ("**First the stored test account**, before your first browser call", "`python3 -I testpilot/tools/login.py <request number>`",
+                     "`login: done` means a fixed script has logged the browser in with the project's test account", "you never see the password, and you do not stop for the login",
+                     "`login: none` (no account, a production address, another site) or `login: failed` means: do as below."):
+            with self.subTest(must=must):
+                self.assertIn(must, flat(TEXT))
 
 
 if __name__ == "__main__":
