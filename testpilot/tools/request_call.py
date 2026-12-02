@@ -628,7 +628,7 @@ def main(argv):
     CONFIG = find_config()  # before precheck too: it reads audits/ of the same folder
     if a.action == "precheck":  # offline: no profile, no token, no call
         if not re.fullmatch(r"[0-9]{1,2}", a.values):
-            return fail("--values is the number of values per class that the depth asks for (1, 2 or 3)")
+            return fail("--values is the number of values per class that the depth asks for (at least 1, 2 or 4)")
         checks = None
         if a.checks:
             checks = [] if a.checks == "none" else [c for c in a.checks.split(",") if c]
