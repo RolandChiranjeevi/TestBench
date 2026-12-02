@@ -636,3 +636,19 @@ export function submitResult(projectId: number, id: number, token: { id: number;
     return { runId: res.runId, total: res.total, linked: res.linked, request: viewOf(rowOf(id)!) };
   })();
 }
+
+/** One load test on the Dashboard's graph: the figures that the bar and its hover need, read from the stored result with json_extract (the timeline is never parsed). */
+export interface LoadTrendPoint {
+  id: number; name: string; targetUrl: string; finishedAt: string; verdict: string; outcome: string;
+  p95Ms: number; errorRate: number; rps: number; vus: number; durationSeconds: number;
+}
+/** The last `limit` load tests of a project that have a result, oldest first. */
+export function loadTrend(projectId: number, limit = 10): LoadTrendPoint[] {
+  return (db.prepare(`SELECT r.id, r.name, r.target_url AS targetUrl, COALESCE(r.finished_at, l.created_at) AS finishedAt,
+      json_extract(l.result, '$.verdict') AS verdict, json_extract(l.result, '$.outcome') AS outcome,
+      json_extract(l.result, '$.totals.p95Ms') AS p95Ms, json_extract(l.result, '$.totals.errorRate') AS errorRate, json_extract(l.result, '$.totals.rps') AS rps,
+      json_extract(l.result, '$.params.vus') AS vus, json_extract(l.result, '$.params.durationSeconds') AS durationSeconds
+    FROM agent_requests r JOIN agent_load_results l ON l.request_id = r.id
+    WHERE r.project_id = ? AND r.kind = 'loadtest'
+    ORDER BY l.created_at DESC, r.id DESC LIMIT ?`).all(projectId, limit) as LoadTrendPoint[]).reverse();
+}

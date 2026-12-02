@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import Database from "better-sqlite3";
 import { db, migrate } from "../server/db.ts";
 import { AuditError } from "../server/auditcommon.ts";
-import { claimRequest, completeRequest, createRequest, getLoadResult, listRequests, pendingForAgent, releaseRequest, submitLoadResult } from "../server/agentrequests.ts";
+import { claimRequest, completeRequest, createRequest, getLoadResult, listRequests, loadTrend, pendingForAgent, releaseRequest, submitLoadResult } from "../server/agentrequests.ts";
 import { cleanLoadOptions, cleanLoadResult, DEFAULT_LOAD_OPTIONS, isLocalHost, LOAD_LIMITS } from "../server/loadtest.ts";
 import { makeProject } from "./helpers.ts";
 
@@ -215,5 +215,27 @@ describe("the table of requests after the load test kind was added", () => {
     const before = d.prepare("SELECT sql FROM sqlite_master WHERE name = 'agent_requests'").pluck().get();
     migrate(d);
     assert.equal(d.prepare("SELECT sql FROM sqlite_master WHERE name = 'agent_requests'").pluck().get(), before);
+  });
+});
+
+describe("the Dashboard's graph of load tests", () => {
+  it("lists the last load tests with a result, oldest first, with only the figures a bar needs", () => {
+    const p = makeProject(key());
+    const finished = (verdict: string, p95Ms: number) => {
+      const r = ask(p.id);
+      claimRequest(p.id, r.id, token());
+      submitLoadResult(p.id, r.id, token(), result({ verdict, totals: { ...totals, p95Ms }, paths: [{ path: "/", ...totals, p95Ms, statuses: { "200": 1200 } }] }));
+      completeRequest(p.id, r.id, token(), {});
+      return r.id;
+    };
+    const ids = [finished("pass", 120), finished("fail", 2400), finished("warning", 800)];
+    const waiting = ask(p.id); // no result: not on the graph
+    const trend = loadTrend(p.id);
+    assert.deepEqual(trend.map((x) => [x.id, x.verdict, x.p95Ms]), [[ids[0], "pass", 120], [ids[1], "fail", 2400], [ids[2], "warning", 800]]);
+    assert.ok(!trend.some((x) => x.id === waiting.id));
+    assert.deepEqual(Object.keys(trend[0]).sort(), ["durationSeconds", "errorRate", "finishedAt", "id", "name", "outcome", "p95Ms", "rps", "targetUrl", "verdict", "vus"]);
+    assert.equal(trend[0].vus, 10);
+    assert.deepEqual(loadTrend(p.id, 2).map((x) => x.id), [ids[1], ids[2]], "the limit keeps the newest");
+    assert.deepEqual(loadTrend(makeProject(key()).id), [], "another project's tests are not there");
   });
 });

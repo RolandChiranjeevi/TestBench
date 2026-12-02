@@ -146,6 +146,13 @@ export function CoverageBar({ label, value, total }: { label: string; value: num
 
 interface LoadPoint { t: number; vus: number; requests: number; errors: number; p95Ms: number }
 
+/** The top of a scale: the first of 1, 2, 5 or 10 times a power of ten that holds the highest value (2400 ms gets 5 s, 1100 ms gets 2 s). */
+export const scaleTop = (top: number) => {
+  const mag = Math.pow(10, Math.floor(Math.log10(Math.max(top, 1))));
+  return [1, 2, 5, 10].map((m) => m * mag).find((v) => v >= top)!;
+};
+const ms = (v: number) => (v >= 1000 ? `${v / 1000} s` : `${Math.round(v)} ms`);
+
 /**
  * A load test over time: the p95 response time as a line, a dot in red where requests failed in that interval, and the limit the person set as a dashed line. Every point has a text for
  * hover (with its users) and the whole chart one for a screen reader; the table of paths on the report says the same in numbers.
@@ -155,9 +162,7 @@ export function LoadChart({ timeline, p95Limit }: { timeline: LoadPoint[]; p95Li
   if (timeline.length < 1) return <div className="muted" style={{ padding: 24 }}>The agent handed in no points over time.</div>;
   const tMax = Math.max(1, ...timeline.map((p) => p.t));
   const top = Math.max(10, ...timeline.map((p) => p.p95Ms), p95Limit ?? 0);
-  // The top of the scale: the first of 1, 2, 5 or 10 times a power of ten that holds the highest value (2400 ms gets 5 s, 1100 ms gets 2 s).
-  const mag = Math.pow(10, Math.floor(Math.log10(top)));
-  const niceTop = [1, 2, 5, 10].map((m) => m * mag).find((v) => v >= top)!;
+  const niceTop = scaleTop(top);
   const x = (t: number) => L + (t * (W - L - R)) / tMax;
   const y = (v: number) => T + ((niceTop - v) * (H - T - B)) / niceTop;
   const line = timeline.map((p) => `${x(p.t)},${y(p.p95Ms)}`);
@@ -188,5 +193,60 @@ export function LoadChart({ timeline, p95Limit }: { timeline: LoadPoint[]; p95Li
       <text x={W - R} y={H - 6} textAnchor="end" fontSize="12" fill="var(--text-4)">{tMax} s</text>
       <text x={W / 2} y={H - 6} textAnchor="middle" fontSize="12" fill="var(--text-4)">red = requests failed in that interval</text>
     </svg>
+  );
+}
+
+export interface LoadTrendBar { id: number; label: string; target: string; date: string; verdict: "pass" | "warning" | "fail"; p95Ms: number; errorRate: number; rps: number; vus: number }
+const VERDICT_FILL = { pass: "var(--passed)", warning: "var(--flaky)", fail: "var(--failed)" } as const;
+
+/**
+ * The last load tests, one bar each: the height is the p95 response time and the colour the verdict. Bars, not a line, because the tests may be of different addresses and a line
+ * would claim a trend. Hover or focus shows the address, date, p95, error rate, requests a second and users; a click opens that test's report.
+ */
+export function LoadTrendChart({ bars, onOpen }: { bars: LoadTrendBar[]; onOpen?: (id: number) => void }) {
+  const [hover, setHover] = useState<number | null>(null);
+  if (!bars.length) return null;
+  const W = 640, H = 170, L = 52, R = 8, T = 10, B = 20;
+  const top = scaleTop(Math.max(10, ...bars.map((b) => b.p95Ms)));
+  const slot = (W - L - R) / bars.length;
+  const bw = Math.max(3, Math.min(28, slot * 0.7));
+  const y = (v: number) => T + (1 - v / top) * (H - T - B);
+  const shown = hover != null ? bars[hover] : null;
+  const latest = bars.at(-1)!;
+  return (
+    <div style={{ position: "relative" }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`p95 of the last ${bars.length} load tests, latest ${ms(latest.p95Ms)}, ${latest.verdict}`} style={{ display: "block" }}>
+        {[0, top / 2, top].map((v) => (
+          <g key={v}>
+            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeDasharray={v === top / 2 ? "3 4" : undefined} />
+            <text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="var(--text-4)">{ms(v)}</text>
+          </g>
+        ))}
+        {bars.map((b, i) => (
+          <g key={b.id} data-load-bar={b.id} data-verdict={b.verdict}>
+            <rect x={L + i * slot + (slot - bw) / 2} y={y(b.p95Ms)} width={bw} height={Math.max(1, H - B - y(b.p95Ms))} rx={2} fill={VERDICT_FILL[b.verdict]} opacity={hover == null || hover === i ? 1 : 0.55} />
+            <rect
+              x={L + i * slot} y={T} width={slot} height={H - T - B} fill="transparent" tabIndex={0} style={{ cursor: onOpen ? "pointer" : "default", outline: "none" }}
+              aria-label={`${b.label}: p95 ${ms(b.p95Ms)}, ${b.verdict}`}
+              onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}
+              onClick={() => onOpen?.(b.id)} onKeyDown={(e) => e.key === "Enter" && onOpen?.(b.id)}
+            />
+          </g>
+        ))}
+      </svg>
+      {shown && hover != null && (
+        <div
+          className="card"
+          style={{
+            position: "absolute", pointerEvents: "none", padding: "6px 12px", fontSize: "var(--fs-sm)", boxShadow: "var(--shadow)", background: "var(--bg-elev)", whiteSpace: "nowrap",
+            left: `${((L + hover * slot + slot / 2) / W) * 100}%`, top: 0, transform: `translateX(${hover > bars.length / 2 ? "calc(-100% - 8px)" : "8px"})`,
+          }}
+        >
+          <div style={{ fontWeight: 600 }}>p95 {ms(shown.p95Ms)} · {shown.verdict} · {shown.label}</div>
+          <div className="muted">{shown.target}</div>
+          <div className="muted">{shown.errorRate.toFixed(1)}% errors · {shown.rps.toFixed(1)} req/s · {shown.vus} users · {formatDateTime(shown.date)}</div>
+        </div>
+      )}
+    </div>
   );
 }
