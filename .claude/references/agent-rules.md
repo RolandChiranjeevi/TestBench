@@ -182,9 +182,9 @@ skills or test scripts.
 
 ## 14. A question the user must answer stands out
 
-- When you stop and wait for the user, end that message with **one answer line in inline code, on a line of its own, and nothing after it**: for example
-  `` `Answer yes, no or not sure.` `` or `` `Reply yes to go ahead. Anything else means no.` ``. The terminal shows inline code in a colour of its own; plain text and a code block
-  are all one colour, so a question there is easy to miss (live runs #37 and #38).
+- When you stop and wait for the user, end that message with **one answer line in bold, on a line of its own, and nothing after it**, with only the words the user can answer in inline code: for example
+  `` **Answer `yes`, `no` or `not sure`.** `` or `` **Reply `yes` to go ahead. Anything else means `no`.** ``. The terminal shows inline code in a colour of its own, so the answers stand out from
+  the sentence. A whole line in inline code is all one colour, and so are plain text and a code block, so a question or its answers are easy to miss there (live runs #37 and #38).
 - One question per message, and never the answer line inside a code block.
 - It changes nothing about what counts as an answer: a yes is still the user's own, written in a new message.
 

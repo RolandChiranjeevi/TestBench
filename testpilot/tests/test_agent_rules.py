@@ -48,16 +48,16 @@ class QuestionsStandOutTests(unittest.TestCase):
     """Rule 14 (live runs #37 and #38): a question the agent waits on ends with its answer line in inline code, which the terminal colours, so it is not lost in one-colour text."""
 
     SKILLS = {
-        "testpilot-request-discover/modes/read.md": ["`` `Answer yes, no or not sure.` ``", "`Reply yes to go ahead. Anything else means no.`"],
-        "testpilot-request-discover/modes/write.md": ["`` `Answer yes, no or not sure.` ``", "`Reply yes to go ahead. Anything else means no.`",
-                                                      "`` `Log in in the browser window, then reply go on. Or reply skip.` ``"],
-        "testpilot-request-loadtest/SKILL.md": ["`` `Answer yes or no.` ``", "`Reply yes to go ahead. Anything else means no.`"],
-        "testpilot-requests/SKILL.md": ["`` `Reply with the number of the request, or none.` ``", "`` `Reply yes to run it. Anything else means no.` ``"],
+        "testpilot-request-discover/modes/read.md": ["`` **Answer `yes`, `no` or `not sure`.** ``", "**Reply `yes` to go ahead. Anything else means `no`.**"],
+        "testpilot-request-discover/modes/write.md": ["`` **Answer `yes`, `no` or `not sure`.** ``", "**Reply `yes` to go ahead. Anything else means `no`.**",
+                                                      "`` **Log in in the browser window, then reply `go on`. Or reply `skip`.** ``"],
+        "testpilot-request-loadtest/SKILL.md": ["`` **Answer `yes` or `no`.** ``", "**Reply `yes` to go ahead. Anything else means `no`.**"],
+        "testpilot-requests/SKILL.md": ["`` **Reply with the number of the request, or `none`.** ``", "`` **Reply `yes` to run it. Anything else means `no`.** ``"],
     }
 
     def test_the_rule_says_one_answer_line_in_inline_code_last_and_that_it_changes_no_answer(self):
         text = rule("14. A question the user must answer stands out")
-        for must in ("end that message with **one answer line in inline code, on a line of its own, and nothing after it**",
+        for must in ("end that message with **one answer line in bold, on a line of its own, and nothing after it**, with only the words the user can answer in inline code",
                      "One question per message, and never the answer line inside a code block.",
                      "a yes is still the user's own, written in a new message."):
             with self.subTest(must=must):
@@ -71,10 +71,11 @@ class QuestionsStandOutTests(unittest.TestCase):
                 for line in lines:
                     self.assertIn(line, text)
 
-    def test_the_bold_question_of_before_is_gone_everywhere(self):
+    def test_the_answer_lines_of_before_are_gone_everywhere(self):
         for path in (ROOT / "skills").rglob("*.md"):
             with self.subTest(path=str(path.relative_to(ROOT))):
                 self.assertNotIn("**Reply `yes` to go ahead.**", path.read_text())
+                self.assertNotIn("`Reply yes to go ahead. Anything else means no.`", path.read_text(), "a whole answer line in inline code is all one colour")
                 self.assertNotIn("as plain bold text", path.read_text())
 
 
