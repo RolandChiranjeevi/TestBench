@@ -618,3 +618,8 @@ button.plan-row:hover { background: var(--bg-hover); }
 .origin { display: grid; gap: 6px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius, 8px); background: var(--surface-2, transparent); font-size: var(--fs-md); color: var(--text-2); }
 .origin-row { display: flex; align-items: center; gap: 8px; }
 .origin-row > svg { flex: none; color: var(--text-3); }
+
+/* The body of a detail panel (components/DetailPane.tsx): the same in test cases, bug reports and observations. */
+.detail-body { padding: 20px 28px 40px; display: flex; flex-direction: column; gap: 18px; }
+.detail-body .field > p, .detail-body p.field-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.detail-body p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

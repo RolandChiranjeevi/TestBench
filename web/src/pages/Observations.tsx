@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronDown, ChevronRight, Gauge } from "lucide-react";
 import { api } from "../api";
 import { Empty, ListSkeleton, Modal, useConfirm, useToast } from "../components/ui";
 import { ObservationStatusBadge, SeverityBadge } from "../components/Badge";
+import { DetailBody, DetailHeader, DetailPane } from "../components/DetailPane";
 import { Button, buttonClass } from "../components/Button";
 import { FilterChip } from "../components/FilterChip";
 import { useCan } from "../components/Access";
@@ -81,7 +82,6 @@ export function ObservationsPage() {
   const kind = sp.get("kind") ?? "";
   const severity = sp.get("severity") ?? "";
   const status = sp.get("status") ?? "";
-  const [open, setOpen] = useState<Set<number>>(new Set());
   const [converting, setConverting] = useState<Observation | null>(null);
   const confirm = useConfirm();
   const setFilter = (key: string, v: string) => setSp((p) => { const n = new URLSearchParams(p); if (v) n.set(key, v); else n.delete(key); return n; }, { replace: true });
@@ -93,13 +93,14 @@ export function ObservationsPage() {
     queryFn: () => api.get<Listing>(`/api/projects/${pid}/observations?${query}`),
   });
   const items = data?.items ?? [];
-  const toggle = (id: number) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const selectedId = Number(sp.get("obs")) || null;
+  const select = (id: number | null) => setSp((p) => { const n = new URLSearchParams(p); if (id) n.set("obs", String(id)); else n.delete("obs"); return n; }, { replace: true });
 
-  // A link such as #obs-OBS-3 opens that observation and scrolls to it once the list has loaded.
+  // A link such as #obs-OBS-3 opens that observation once the list has loaded.
   useEffect(() => {
     if (!data || !location.hash) return;
     const hit = data.items.find((o) => anchor(o.label) === location.hash.slice(1));
-    if (hit) setOpen((o) => new Set(o).add(hit.id));
+    if (hit) select(hit.id);
     setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "center" }), 0);
   }, [data]);
 
@@ -153,8 +154,11 @@ export function ObservationsPage() {
     );
   }
 
+  const selected = items.find((o) => o.id === selectedId);
+
   return (
-    <>
+    <div className="split">
+      <div className="pane grow" style={{ display: "flex", flexDirection: "column" }}>
       {head}
       <div className="content">
         <div className="plan-page">
@@ -168,82 +172,22 @@ export function ObservationsPage() {
           </div>
           <div className="plan-table" role="list">
             <div className="plan-row obs-row plan-head" aria-hidden="true"><span /><span>ID</span><span>Observation</span><span className="c-type">Kind</span><span>Severity</span><span className="c-auto">Status</span></div>
-            {items.map((o) => {
-              const isOpen = open.has(o.id);
-              return (
-                <div key={o.id} id={anchor(o.label)} role="listitem" className="plan-entry">
-                  <button className="plan-row obs-row" aria-expanded={isOpen} aria-controls={`${anchor(o.label)}-detail`} onClick={() => toggle(o.id)}>
-                    <span aria-hidden="true">{isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
-                    <span className="mono muted key-col">{o.label}</span>
-                    <span className="plan-title">
-                      {o.title}
-                      {o.changedSinceReview && <span className="plan-unclear"> · changed since you reviewed it</span>}
-                      {o.status === "converted" && <span className="muted"> · tracked as a bug report</span>}
-                    </span>
-                    <span className="muted c-type">{nameOf(KINDS, o.kind)}</span>
-                    <span><SeverityBadge value={o.severity} /></span>
-                    <span className="c-auto"><ObservationStatusBadge value={o.status} /></span>
-                  </button>
-                  {isOpen && (
-                    <div className="plan-detail" id={`${anchor(o.label)}-detail`}>
-                      <div className="plan-refs">
-                        <span className="chip">{o.sourceId}</span>
-                        {o.auditId ? <span className="chip">audit {o.auditTitle || o.agentAuditId}</span> : <span className="chip">audit {o.agentAuditId} (removed)</span>}
-                        {o.source && <span className="chip">{o.source}</span>}
-                      </div>
-                      {o.kind === "load_test" && (
-                        <>
-                          <h4>Measurement</h4>
-                          <p><span className="mono">{o.metric}</span>: <b>{o.value}</b>, threshold <b>{o.threshold}</b></p>
-                        </>
-                      )}
-                      {o.evidence && <><h4>Evidence</h4><p>{o.evidence}</p></>}
-                      {o.evidenceFiles.length > 0 && (
-                        <ul className="obs-files">
-                          {o.evidenceFiles.map((f) => (
-                            <li key={f.ref}>
-                              <span className="mono">{f.path}</span>{f.ref !== f.path && <span className="faint"> ({f.ref})</span>}{" "}
-                              <span className={f.state === "ok" ? "muted" : "obs-bad"}>{EVIDENCE_NOTE[f.state]}{f.reason ? `: ${f.reason}` : ""}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      {o.recommendation && <><h4>Recommendation</h4><p>{o.recommendation}</p></>}
-                      <h4>Review</h4>
-                      {o.changedSinceReview && <p className="obs-bad">The agent sent new content after you set the status.{isOpenStatus(o.status) ? " Set the status again to mark it as reviewed." : o.status === "converted" ? "" : " Reopen it to look at it again."}</p>}
-                      <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                        {isOpenStatus(o.status) ? (
-                          <>
-                            <label className="faint" htmlFor={`st-${o.id}`}>Status</label>
-                            <select id={`st-${o.id}`} className="select" style={{ width: "auto" }} value={o.status} disabled={setStatus.isPending || !canEdit} onChange={(e) => setStatus.mutate({ id: o.id, status: e.target.value as Status })}>
-                              {STATUSES.filter(([k]) => isOpenStatus(k)).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
-                            </select>
-                            <span className="faint">{o.statusSetBy === "human" ? "set by a person" : "set by the agent"}</span>
-                          </>
-                        ) : o.status === "converted" ? (
-                          <span className="muted">{o.convertedBugId ? "Tracked as a bug report, so it cannot be archived or resolved here." : "Its bug report no longer exists."}</span>
-                        ) : (
-                          <span className="muted">{nameOf(STATUSES, o.status)}{o.statusChangedAt ? ` · ${o.statusChangedAt.slice(0, 10)}` : ""}{o.statusSetBy === "agent" ? " · set by the agent" : ""}</span>
-                        )}
-                        <span className="spacer" />
-                        {isOpenStatus(o.status) && (
-                          <>
-                            <Button needs="tester" size="sm" disabled={closing.isPending} onClick={() => close(o, "archive")}>Archive</Button>
-                            <Button needs="tester" size="sm" disabled={closing.isPending} onClick={() => close(o, "resolve")}>Mark as resolved</Button>
-                          </>
-                        )}
-                        {(o.status === "archived" || o.status === "resolved" || (o.status === "converted" && !o.convertedBugId)) && (
-                          <Button needs="tester" size="sm" disabled={closing.isPending} onClick={() => close(o, "reopen")}>Reopen</Button>
-                        )}
-                        {o.convertedBugId
-                          ? <Link className={buttonClass("secondary", "sm")} to={`/p/${pid}/bugs?bug=${o.convertedBugId}`}>Open the bug report</Link>
-                          : <Button needs="tester" size="sm" onClick={() => setConverting(o)}>Convert to bug</Button>}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            {items.map((o) => (
+              <div key={o.id} id={anchor(o.label)} role="listitem" className="plan-entry">
+                <button className={`plan-row obs-row${selectedId === o.id ? " selected" : ""}`} aria-current={selectedId === o.id ? "true" : undefined} onClick={() => select(o.id)}>
+                  <span aria-hidden="true" />
+                  <span className="mono muted key-col">{o.label}</span>
+                  <span className="plan-title">
+                    {o.title}
+                    {o.changedSinceReview && <span className="plan-unclear"> · changed since you reviewed it</span>}
+                    {o.status === "converted" && <span className="muted"> · tracked as a bug report</span>}
+                  </span>
+                  <span className="muted c-type">{nameOf(KINDS, o.kind)}</span>
+                  <span><SeverityBadge value={o.severity} /></span>
+                  <span className="c-auto"><ObservationStatusBadge value={o.status} /></span>
+                </button>
+              </div>
+            ))}
             {items.length === 0 && (
               <p className="faint" style={{ padding: 12, margin: 0 }}>
                 {status === "" && !kind && !severity
@@ -255,6 +199,80 @@ export function ObservationsPage() {
           <div className="faint" style={{ fontSize: "var(--fs-sm)" }}>Showing {items.length} of {data.counts.total} in this project. Click a row to open it.</div>
         </div>
       </div>
+      </div>
+      {selected && (
+        <DetailPane label="Observation" onClose={() => select(null)}>
+          <DetailHeader id={<span className="mono muted">{selected.label}</span>} status={<ObservationStatusBadge value={selected.status} />} onClose={() => select(null)} />
+          <DetailBody>
+            {(() => { const o = selected; return (
+              <>
+                <div className="title-input" style={{ fontSize: 20, fontWeight: 600, overflowWrap: "anywhere" }}>{o.title}</div>
+                <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
+                  <SeverityBadge value={o.severity} />
+                  <span className="pill">{nameOf(KINDS, o.kind)}</span>
+                </div>
+                <div className="origin">
+                  <div className="origin-row" style={{ flexWrap: "wrap" }}>
+                    <span className="chip">{o.sourceId}</span>
+                    {o.auditId ? <span className="chip">audit {o.auditTitle || o.agentAuditId}</span> : <span className="chip">audit {o.agentAuditId} (removed)</span>}
+                    {o.source && <span className="chip">{o.source}</span>}
+                  </div>
+                </div>
+                {o.kind === "load_test" && (
+                  <section>
+                    <div className="section-label">Measurement</div>
+                    <p><span className="mono">{o.metric}</span>: <b>{o.value}</b>, threshold <b>{o.threshold}</b></p>
+                  </section>
+                )}
+                {o.evidence && <section><div className="section-label">Evidence</div><p>{o.evidence}</p></section>}
+                {o.evidenceFiles.length > 0 && (
+                  <ul className="obs-files">
+                    {o.evidenceFiles.map((f) => (
+                      <li key={f.ref}>
+                        <span className="mono">{f.path}</span>{f.ref !== f.path && <span className="faint"> ({f.ref})</span>}{" "}
+                        <span className={f.state === "ok" ? "muted" : "obs-bad"}>{EVIDENCE_NOTE[f.state]}{f.reason ? `: ${f.reason}` : ""}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {o.recommendation && <section><div className="section-label">Recommendation</div><p>{o.recommendation}</p></section>}
+                <section>
+                <div className="section-label">Review</div>
+                {o.changedSinceReview && <p className="obs-bad">The agent sent new content after you set the status.{isOpenStatus(o.status) ? " Set the status again to mark it as reviewed." : o.status === "converted" ? "" : " Reopen it to look at it again."}</p>}
+                <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  {isOpenStatus(o.status) ? (
+                    <>
+                      <label className="faint" htmlFor={`st-${o.id}`}>Status</label>
+                      <select id={`st-${o.id}`} className="select" style={{ width: "auto" }} value={o.status} disabled={setStatus.isPending || !canEdit} onChange={(e) => setStatus.mutate({ id: o.id, status: e.target.value as Status })}>
+                        {STATUSES.filter(([k]) => isOpenStatus(k)).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+                      </select>
+                      <span className="faint">{o.statusSetBy === "human" ? "set by a person" : "set by the agent"}</span>
+                    </>
+                  ) : o.status === "converted" ? (
+                    <span className="muted">{o.convertedBugId ? "Tracked as a bug report, so it cannot be archived or resolved here." : "Its bug report no longer exists."}</span>
+                  ) : (
+                    <span className="muted">{nameOf(STATUSES, o.status)}{o.statusChangedAt ? ` · ${o.statusChangedAt.slice(0, 10)}` : ""}{o.statusSetBy === "agent" ? " · set by the agent" : ""}</span>
+                  )}
+                  <span className="spacer" />
+                  {isOpenStatus(o.status) && (
+                    <>
+                      <Button needs="tester" size="sm" disabled={closing.isPending} onClick={() => close(o, "archive")}>Archive</Button>
+                      <Button needs="tester" size="sm" disabled={closing.isPending} onClick={() => close(o, "resolve")}>Mark as resolved</Button>
+                    </>
+                  )}
+                  {(o.status === "archived" || o.status === "resolved" || (o.status === "converted" && !o.convertedBugId)) && (
+                    <Button needs="tester" size="sm" disabled={closing.isPending} onClick={() => close(o, "reopen")}>Reopen</Button>
+                  )}
+                  {o.convertedBugId
+                    ? <Link className={buttonClass("secondary", "sm")} to={`/p/${pid}/bugs?bug=${o.convertedBugId}`}>Open the bug report</Link>
+                    : <Button needs="tester" size="sm" onClick={() => setConverting(o)}>Convert to bug</Button>}
+                </div>
+                </section>
+              </>
+            ); })()}
+          </DetailBody>
+        </DetailPane>
+      )}
       {converting && (
         <Modal
           title={`Make ${converting.label} a bug report?`}
@@ -273,6 +291,6 @@ export function ObservationsPage() {
           </div>
         </Modal>
       )}
-    </>
+    </div>
   );
 }

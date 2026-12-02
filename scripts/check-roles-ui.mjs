@@ -384,7 +384,7 @@ for (const who of Object.keys(TABS)) {
 
   // Edit first, then confirm: what is typed is saved with it.
   await row("UI bug 2").locator(".row-main").click();
-  const dlg = page.getByRole("dialog");
+  const dlg = page.getByRole("complementary", { name: "Bug report" });
   check("bug suggestions: the modal has Triage as its own section", await eventually(async () => (await dlg.locator(".section-label", { hasText: /^Triage$/ }).count()) === 1));
   await dlg.getByRole("button", { name: "Edit", exact: true }).click();
   await dlg.getByLabel("Title").fill("UI bug 2, in my words");
@@ -395,7 +395,7 @@ for (const who of Object.keys(TABS)) {
   check("bug suggestions: a confirmed bug has no way back to Suggested", (await dlg.getByRole("button", { name: /Suggested/ }).count()) === 0);
   await dlg.getByRole("link", { name: /bug #\d+/ }).click();
   check("bug suggestions: the Confirmed as bug #N link keeps the same bug open", await eventually(async () => page.url().includes("bug=") && (await dlg.getByText("Confirmed by Tess").count()) === 1));
-  await dlg.locator(".modal-footer").getByRole("button", { name: "Close", exact: true }).click();
+  await dlg.getByRole("button", { name: "Close", exact: true }).click();
 
   // Dismiss is not deleting, and it can be undone.
   await row("UI bug 3").getByRole("button", { name: "Dismiss" }).click();
@@ -410,9 +410,9 @@ for (const who of Object.keys(TABS)) {
   check("bug suggestions: dismissed again", await eventually(async () => (await bugOf("UI bug 3"))?.status === "rejected"));
   await page.getByRole("tab", { name: /^Dismissed/ }).click();
   await row("UI bug 3").locator(".row-main").click();
-  await page.getByRole("dialog").getByRole("button", { name: /Restore to Suggested/ }).click();
+  await page.getByRole("complementary", { name: "Bug report" }).getByRole("button", { name: /Restore to Suggested/ }).click();
   check("bug suggestions: restored from the modal too", await eventually(async () => (await bugOf("UI bug 3"))?.status === "proposed"));
-  await page.getByRole("dialog").locator(".modal-footer").getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("complementary", { name: "Bug report" }).getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("tab", { name: /^Confirmed/ }).click();
   check("bug suggestions: a confirmed bug has no Restore on its row", (await row("UI bug 1").getByRole("button", { name: /Restore/ }).count()) === 0);
   await close();
@@ -421,7 +421,7 @@ for (const who of Object.keys(TABS)) {
   const v = await open("viewer", `/p/${A}/bugs`);
   check("bug suggestions: a viewer's Confirm bug and Dismiss are off", await eventually(async () => (await v.page.locator(".suggestion-row", { hasText: "UI bug 4" }).getByRole("button", { name: /Confirm bug/ }).isDisabled()) && (await v.page.locator(".suggestion-row", { hasText: "UI bug 4" }).getByRole("button", { name: "Dismiss" }).isDisabled())));
   await v.page.locator(".suggestion-row", { hasText: "UI bug 4" }).locator(".row-main").click();
-  check("bug suggestions: and so are they in the modal", await eventually(async () => (await v.page.getByRole("dialog").getByRole("button", { name: /Confirm bug/ }).isDisabled()) && (await v.page.getByRole("dialog").getByRole("button", { name: "Dismiss", exact: true }).isDisabled())));
+  check("bug suggestions: and so are they in the modal", await eventually(async () => (await v.page.getByRole("complementary", { name: "Bug report" }).getByRole("button", { name: /Confirm bug/ }).isDisabled()) && (await v.page.getByRole("complementary", { name: "Bug report" }).getByRole("button", { name: "Dismiss", exact: true }).isDisabled())));
   await v.close();
   check("bug suggestions: nothing was confirmed by the viewer, the import or CI", (await bugRows()).filter((b) => b.status === "accepted").every((b) => b.reviewedBy === "Tess"));
 }
@@ -446,7 +446,7 @@ for (const who of Object.keys(TABS)) {
 
   // Decide it in the modal: change, give a reason, save.
   await row("UI sev 1").locator(".row-main").click();
-  const dlg = page.getByRole("dialog");
+  const dlg = page.getByRole("complementary", { name: "Bug report" });
   check("severity: the modal says nobody has decided", await eventually(async () => (await dlg.getByText("Not decided").count()) === 1));
   await dlg.locator("#human-sev").selectOption("critical");
   await dlg.getByLabel("Reason for the severity").fill("checkout is down");
@@ -459,7 +459,7 @@ for (const who of Object.keys(TABS)) {
   await dlg.getByRole("button", { name: "Remove decision" }).click();
   check("severity: 'Not set' removes the decision", await eventually(async () => { const b = await sevOf("UI sev 1"); return b.severity === "high" && b.severitySource === "ai"; }));
   check("severity: and that is logged", await eventually(async () => (await dlg.getByText(/Severity decision removed \(back to the suggestion Major\), Tess/).count()) === 1));
-  await dlg.locator(".modal-footer").getByRole("button", { name: "Close", exact: true }).click();
+  await dlg.getByRole("button", { name: "Close", exact: true }).click();
 
   // Confirm bug in the modal saves what is shown as the decision.
   await row("UI sev 2").locator(".row-main").click();
@@ -472,7 +472,7 @@ for (const who of Object.keys(TABS)) {
   await dlg.getByRole("button", { name: "Change severity" }).click();
   check("severity: changed after the bug was confirmed", await eventually(async () => (await sevOf("UI sev 2"))?.severity === "low"));
   check("severity: and logged", await eventually(async () => (await dlg.getByText("Severity Medium → Low, Tess").count()) === 1));
-  await dlg.locator(".modal-footer").getByRole("button", { name: "Close", exact: true }).click();
+  await dlg.getByRole("button", { name: "Close", exact: true }).click();
 
   // Confirm bug from the row confirms the bug only.
   await row("UI sev 3").getByRole("button", { name: /Confirm bug/ }).click();
@@ -481,7 +481,7 @@ for (const who of Object.keys(TABS)) {
 
   // A viewer sees it but cannot change it.
   const v = await open("viewer", `/p/${A}/bugs?bug=${(await sevOf("UI sev 4")).id}`);
-  const vd = v.page.getByRole("dialog");
+  const vd = v.page.getByRole("complementary", { name: "Bug report" });
   check("severity: a viewer's severity controls are off", await eventually(async () => (await vd.locator("#human-sev").isDisabled()) && (await vd.getByLabel("Reason for the severity").isDisabled()) && (await vd.getByRole("button", { name: "Set severity" }).isDisabled())));
   await v.close();
   check("severity: nothing was decided by a viewer, the import or CI", (await sevRows()).filter((b) => b.severitySource === "human").every((b) => b.severityBy === "Tess"));
@@ -895,7 +895,7 @@ for (const who of Object.keys(TABS)) {
   }));
   check("bug draft: the card links the bug report, and Apply cannot be pressed twice", await eventually(async () => (await card.getByRole("link", { name: /Bug report SCR-1/ }).count()) === 1 && (await card.getByRole("button", { name: "Apply as draft bug" }).count()) === 0));
   await page.goto(`${BASE}/p/${A}/bugs?bug=${(await drafts())[0].bug.id}`, { waitUntil: "networkidle" });
-  check("bug draft: the bug report says From a screenshot and never AI suggestion", await eventually(async () => { const t = await page.locator(".modal-header").first().innerText(); return t.includes("From a screenshot") && !t.includes("AI suggestion"); }));
+  check("bug draft: the bug report says From a screenshot and never AI suggestion", await eventually(async () => { const t = await page.getByRole("complementary", { name: "Bug report" }).locator(".topbar").first().innerText(); return t.includes("From a screenshot") && !t.includes("AI suggestion"); }));
   await page.goto(`${BASE}/p/${A}/bugs`, { waitUntil: "networkidle" });
   await openShot(page);
   await card.locator("details summary").click();

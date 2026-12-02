@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, BookOpenCheck, Bot, Copy, Link2, Check, ChevronsUpD
 import { api, timeAgo, type CaseDetail, type Priority, type Requirement, type Suite } from "../api";
 import { ConfirmModal, FrameworkBadge, Modal, PriorityIcon, PRIORITY_LABEL, StatusIcon, useToast } from "../components/ui";
 import { Button } from "../components/Button";
+import { DetailBody, DetailHeader } from "../components/DetailPane";
 import { EditScope, useCan } from "../components/Access";
 import { AGENT_PROPOSED_TAG, isUnreviewedAgentDraft } from "../casePick";
 import { AutomationSuggestions } from "./AutomationSuggestions";
@@ -174,14 +175,14 @@ export function CaseEditor({ caseId, suites, onClose, onDeleted, onDuplicated }:
 
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100%" }}>
-      <div className="topbar" style={{ position: "sticky", top: 0, background: "var(--bg)", zIndex: 2 }}>
-        <span className="mono muted">{data.project_key}-{data.number}</span>
-        <span className="faint" style={{ fontSize: "var(--fs-sm)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+      <DetailHeader
+        id={<span className="mono muted">{data.project_key}-{data.number}</span>}
+        status={<span className="faint" style={{ fontSize: "var(--fs-sm)", display: "inline-flex", alignItems: "center", gap: 4 }}>
           {saveState === "saving" && <><Loader2 size={12} className="spin" /> Saving</>}
           {saveState === "saved" && <><Check size={12} /> Saved</>}
           {saveState === "error" && <span style={{ color: "var(--failed-fg)" }}>Not saved</span>}
-        </span>
-        <span className="spacer" />
+        </span>}
+        actions={<>
         <Button needs="tester" variant="ghost" size="sm" icon
           title="Duplicate as a draft"
           aria-label="Duplicate case"
@@ -201,12 +202,11 @@ export function CaseEditor({ caseId, suites, onClose, onDeleted, onDuplicated }:
         <Button needs="tester" variant="danger" size="sm" icon onClick={() => setConfirming(true)} title="Delete case" aria-label="Delete case">
           <Trash2 size={14} />
         </Button>
-        <Button variant="ghost" size="sm" icon onClick={onClose} title="Close (Esc)" aria-label="Close">
-          <X size={14} />
-        </Button>
-      </div>
+        </>}
+        onClose={onClose}
+      />
 
-      <div style={{ padding: "20px 28px 40px", display: "flex", flexDirection: "column", gap: 18 }}>
+      <DetailBody>
         <EditScope>
         <textarea
           className="bare title-input"
@@ -408,7 +408,7 @@ export function CaseEditor({ caseId, suites, onClose, onDeleted, onDuplicated }:
           )}
         </section>
         </EditScope>
-      </div>
+      </DetailBody>
       {confirming && (
         <ConfirmModal title={`Delete ${data.project_key}-${data.number}?`} confirmLabel="Delete case" onConfirm={remove} onClose={() => setConfirming(false)}>
           <p style={{ margin: 0 }}><strong>{data.title}</strong></p>
