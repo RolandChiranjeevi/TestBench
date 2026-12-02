@@ -12,12 +12,11 @@ import { makeCase, makeProject } from "./helpers.ts";
 // scripts/check-roles-ui.mjs (buttons per role) and check-contrast / check-layout (the Suites tab is one of the pages they open).
 
 describe("what the case list says about automation", () => {
-  it("manual without a linked test, automated with tests and no steps, both with tests and steps", () => {
-    assert.equal(automationOf({ automated_count: 0, step_count: 0 }), "manual");
-    assert.equal(automationOf({ automated_count: 0, step_count: 5 }), "manual");
-    assert.equal(automationOf({ automated_count: 2, step_count: 0 }), "automated");
-    assert.equal(automationOf({ automated_count: 1, step_count: 3 }), "both");
-    assert.deepEqual(Object.values(AUTOMATION_LABEL), ["Manual", "Automated", "Manual + automated"]);
+  it("manual without a linked test, automated with a linked test, whatever steps it has", () => {
+    assert.equal(automationOf({ automated_count: 0 }), "manual");
+    assert.equal(automationOf({ automated_count: 2 }), "automated");
+    assert.equal(automationOf({ automated_count: 1 }), "automated", "a case with steps and a linked test is automated, not both");
+    assert.deepEqual(Object.values(AUTOMATION_LABEL), ["Manual", "Automated"]);
   });
 
   it("is the same answer as the server gives for suites and runs, for the same cases", () => {
@@ -32,7 +31,7 @@ describe("what the case list says about automation", () => {
     link(auto.id, 2);
     const server = automationByCase(p.id, [manual.id, both.id, auto.id]);
     for (const c of listCases(p.id)) {
-      const mine = automationOf(c as unknown as { automated_count: number; step_count: number });
+      const mine = automationOf(c as unknown as { automated_count: number });
       assert.equal(mine, server.get(c.id)?.automation, `case ${c.number}`);
       assert.equal(c.automated_count, server.get(c.id)?.automatedTests, `case ${c.number}: number of tests`);
     }
