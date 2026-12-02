@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, NavLink, useLocation, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, KeyRound, LogOut, Pencil, ShieldAlert, Trash2, Upload } from "lucide-react";
+import { Check, Copy, KeyRound, LogIn, LogOut, Pencil, ShieldAlert, Trash2, Upload } from "lucide-react";
 import { api, timeAgo, type DisplayName, type Project } from "../api";
 import { ConfirmModal, Empty, Kbd, useToast } from "../components/ui";
 import { DeleteProjectModal, RenameProjectModal } from "../components/ProjectModals";
@@ -60,7 +60,7 @@ export function SettingsPage() {
           <ImportSection pid={Number(pid)} />
         ) : (
           <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16, maxWidth: 760 }}>
-            {id === "agent" && <><AgentAccess pid={Number(pid)} /><ProposalAccess pid={Number(pid)} /><RequestAccess pid={Number(pid)} /></>}
+            {id === "agent" && <><AgentAccess pid={Number(pid)} /><ProposalAccess pid={Number(pid)} /><RequestAccess pid={Number(pid)} /><TestAccount pid={Number(pid)} /></>}
             {id === "project" && <ProjectSection pid={Number(pid)} />}
             {id === "members" && <MembersSection pid={Number(pid)} />}
             {id === "shortcuts" && <Shortcuts />}
@@ -242,6 +242,59 @@ interface NewProposeToken extends ProposeToken { token: string }
  * Lets a test agent suggest requirements. Off until you switch it on, here, for the whole installation. A proposal token can create proposals and nothing else:
  * it cannot read requirements, and only a person approves, edits or rejects a proposal. Like the read token it is shown once and only its hash is kept.
  */
+interface TestAccountView { loginUrl: string; username: string; passwordHint: string; updatedAt: string }
+
+/** The project's test account (server/testaccounts.ts): the login a discover's login script uses, so the agent never sees the password. The password goes in and never comes back. */
+function TestAccount({ pid }: { pid: number }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const key = ["test-account", pid];
+  const { data } = useQuery({ queryKey: key, queryFn: () => api.get<{ testAccount: TestAccountView | null }>(`/api/projects/${pid}/test-account`) });
+  const stored = data?.testAccount ?? null;
+  const [loginUrl, setLoginUrl] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [removing, setRemoving] = useState(false);
+  useEffect(() => { setLoginUrl(stored?.loginUrl ?? ""); setUsername(stored?.username ?? ""); }, [stored?.loginUrl, stored?.username]);
+  const save = useMutation({
+    mutationFn: () => api.put(`/api/projects/${pid}/test-account`, { loginUrl, username, ...(password ? { password } : {}) }),
+    onSuccess: () => { setPassword(""); save.reset(); qc.invalidateQueries({ queryKey: key }); toast("success", "Test account saved"); },
+    onError: (e: Error) => toast("error", e.message),
+  });
+  const remove = useMutation({
+    mutationFn: () => api.del(`/api/projects/${pid}/test-account`),
+    onSuccess: () => { setRemoving(false); qc.invalidateQueries({ queryKey: key }); toast("success", "Test account removed"); },
+    onError: (e: Error) => toast("error", e.message),
+  });
+  return (
+    <Card icon={<LogIn size={15} />} title="Test account for the agent">
+      <div className="muted">
+        With a test account here, a discover logs in by itself: a fixed script fetches it and logs in, and the agent never sees the password. Without one, or on a production address, the
+        agent stops once and asks you to log in yourself. Use an account that can be lost or reset: anyone with a request token and a shell could fetch it.
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} style={{ display: "grid", gap: 8, maxWidth: 420 }}>
+        <label htmlFor="ta-url">Login address</label>
+        <input id="ta-url" className="input" type="url" value={loginUrl} maxLength={2000} onChange={(e) => setLoginUrl(e.target.value)} placeholder="https://staging.example.com/login" required />
+        <label htmlFor="ta-user">User name</label>
+        <input id="ta-user" className="input" value={username} maxLength={200} autoComplete="off" onChange={(e) => setUsername(e.target.value)} required />
+        <label htmlFor="ta-pass">Password</label>
+        <input id="ta-pass" className="input" type="password" value={password} maxLength={500} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)}
+          placeholder={stored ? `Stored (${stored.passwordHint}). Leave empty to keep it.` : ""} required={!stored} />
+        <div style={{ display: "flex", gap: 8 }}>
+          <Button variant="primary" type="submit" disabled={save.isPending || !loginUrl.trim() || !username.trim() || (!stored && !password)}>{stored ? "Save changes" : "Save test account"}</Button>
+          {stored && <Button type="button" onClick={() => setRemoving(true)}><Trash2 size={13} /> Remove</Button>}
+        </div>
+        {stored && <div className="muted">Saved {timeAgo(stored.updatedAt)}.</div>}
+      </form>
+      {removing && (
+        <ConfirmModal title="Remove the test account?" confirmLabel="Remove" busy={remove.isPending} onConfirm={() => remove.mutate()} onClose={() => setRemoving(false)}>
+          The agent will stop and ask you to log in yourself.
+        </ConfirmModal>
+      )}
+    </Card>
+  );
+}
+
 function ProposalAccess({ pid }: { pid: number }) {
   const qc = useQueryClient();
   const toast = useToast();

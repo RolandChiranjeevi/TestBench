@@ -145,7 +145,7 @@ describe("who may report a finding", () => {
 
   it("is refused for every other route there is, with and without a login: no specs, no accounts, no decisions, no requests made or cancelled", async () => {
     const tokenRoutes = new Set([
-      "POST /api/projects/:id/ci/test-results", "GET /api/agent/projects/:id/requirements", "POST /api/agent/projects/:id/requirement-proposals", "GET /api/agent/projects/:id/requests", "GET /api/agent/projects/:id/requests/:rid/known",
+      "POST /api/projects/:id/ci/test-results", "GET /api/agent/projects/:id/requirements", "POST /api/agent/projects/:id/requirement-proposals", "GET /api/agent/projects/:id/requests", "GET /api/agent/projects/:id/requests/:rid/known", "GET /api/agent/projects/:id/requests/:rid/test-account",
       "POST /api/agent/projects/:id/requests/:rid/claim", "POST /api/agent/projects/:id/requests/:rid/release", "POST /api/agent/projects/:id/requests/:rid/result",
       "POST /api/agent/projects/:id/requests/:rid/complete", "POST /api/agent/projects/:id/requests/:rid/findings", "POST /api/agent/projects/:id/requests/:rid/case-results",
       "POST /api/agent/projects/:id/requests/:rid/load-result", "POST /api/agent/projects/:id/requests/:rid/bugs/:bid/screenshots",

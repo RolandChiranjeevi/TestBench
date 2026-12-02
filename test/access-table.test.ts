@@ -99,10 +99,10 @@ describe("the table is sensible", () => {
   it("tokens, integrations, deleting whole things and the project itself need an admin; testing work needs a tester; reading needs a viewer", () => {
     const level = (r: string) => { const n = need(r); return isProject(n) ? n.level : null; };
     const adminRoutes = routes.filter((r) =>
-      /\/(agent|ci|propose)\/tokens$/.test(r) || /^POST \/api\/(agent|ci|propose)-tokens\/:id\/revoke$/.test(r) || /\/destination/.test(r) ||
+      /\/(agent|ci|propose)\/tokens$/.test(r) || /^POST \/api\/(agent|ci|propose)-tokens\/:id\/revoke$/.test(r) || /\/destination/.test(r) || /^(GET|PUT|DELETE) \/api\/projects\/:id\/test-account$/.test(r) ||
       /\/github-sources$/.test(r) || /^(PATCH|DELETE) \/api\/github-sources\/:id$/.test(r) || r === "POST /api/github-sources/:id/check" ||
       r === "POST /api/projects/:id/delete" || r === "PATCH /api/projects/:id" || r === "GET /api/projects/:id/deletion-preview");
-    assert.equal(adminRoutes.length, 19, "the set of admin-only integration and token routes changed: decide that on purpose");
+    assert.equal(adminRoutes.length, 22, "the set of admin-only integration and token routes changed: decide that on purpose");
     for (const r of adminRoutes) assert.equal(level(r), "admin", r);
     for (const r of ["POST /api/projects/:id/generate-proposals", "POST /api/requirement-proposals/:id/approve", "POST /api/requirement-proposals/:id/reject", "POST /api/projects/:id/runs", "POST /api/projects/:id/cases"]) assert.equal(level(r), "tester", r);
     for (const r of ["GET /api/projects/:id/requirements", "GET /api/projects/:id/export.json", "GET /api/milestones/:id/report.pdf", "GET /api/cases/:id"]) assert.equal(level(r), "viewer", r);
@@ -112,6 +112,6 @@ describe("the table is sensible", () => {
     const concrete = (r: string) => { const [m, p] = r.split(" "); return [m, p.replace(/:\w+/g, "1")] as const; };
     const recognised = routes.filter((r) => { const [m, u] = concrete(r); return isCiIngest(m, u) || isAgentRead(m, u) || isAgentPropose(m, u) || isAgentRequestRoute(m, u); });
     assert.deepEqual(recognised, list((n) => n === "token"));
-    assert.equal(recognised.length, 13); // 13th: the screenshots of a bug from a discover (plan step 3b)
+    assert.equal(recognised.length, 14); // 13th: the screenshots of a bug from a discover (plan step 3b); 14th: the test account for the login script
   });
 });

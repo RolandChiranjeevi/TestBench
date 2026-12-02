@@ -58,6 +58,7 @@ import type { TokenKind, TokenMaker } from "./tokens.ts";
 import { createFinding, FINDING_LIMITS, findingBody } from "./agentfindings.ts";
 import { addBugScreenshot, SCREENSHOT_LABELS, SCREENSHOT_LIMITS, type ScreenshotLabel } from "./agentscreenshots.ts";
 import { knownPosts } from "./agentdedupe.ts";
+import { getTestAccount, removeTestAccount, saveTestAccount, testAccountFor } from "./testaccounts.ts";
 import { CASE_RESULT_LIMITS, caseResultsBody, reportCaseResults } from "./agentresults.ts";
 import { currentUser } from "./accountcontext.ts";
 import { checkAccessTable, trackRoutes } from "./access.ts";
@@ -1192,6 +1193,21 @@ app.put("/api/projects/:id/destination", async (req) => {
 });
 app.delete("/api/projects/:id/destination", (req) => (removeDestination(idParam(req)), { ok: true }));
 
+// The project's test account (server/testaccounts.ts): admins only. The password goes in and never comes out; a change is audited without any value.
+app.get("/api/projects/:id/test-account", (req) => ({ testAccount: getTestAccount(idParam(req)) }));
+app.put("/api/projects/:id/test-account", (req) => {
+  const id = idParam(req);
+  const body = z.object({ loginUrl: z.string().max(2000), username: z.string().max(200), password: z.string().max(500).optional() }).parse(req.body);
+  const saved = audited(() => saveTestAccount(id, body));
+  decisionAudit(req, "test_account.saved", id, { login_host: saved.host, value_changed: saved.valueChanged });
+  return { testAccount: saved.account };
+});
+app.delete("/api/projects/:id/test-account", (req) => {
+  const id = idParam(req);
+  if (removeTestAccount(id)) decisionAudit(req, "test_account.removed", id, {});
+  return { ok: true };
+});
+
 app.post("/api/bug-reports/:id/publish-preview", (req) => {
   const id = idParam(req);
   const body = z.object(selection).parse(req.body ?? {});
@@ -2148,6 +2164,16 @@ app.post("/api/agent/projects/:id/requests/:rid/bugs/:bid/screenshots", async (r
   }
 });
 // What earlier requests already made, so that a discover does not make it twice (server/agentdedupe.ts): only the posts an agent keyed (key, title, how often seen again), never a person's own.
+// The test account for the login script of a discover this token took (testpilot/tools/login.mjs, never the agent itself). Never for production; every hand-out is audited.
+app.get("/api/agent/projects/:id/requests/:rid/test-account", (req, reply) => {
+  const id = idParam(req);
+  const auth = requestTokenAuth(req, id);
+  reply.header("Cache-Control", "no-store");
+  const rid = idParam(req, "rid");
+  const account = audited(() => testAccountFor(id, rid, auth));
+  audit({ userId: null, label: `agent: ${auth.name}`, ip: req.ip }, "test_account.handed_out", { projectId: id, detail: { request: rid } });
+  return account;
+});
 app.get("/api/agent/projects/:id/requests/:rid/known", (req, reply) => {
   const id = idParam(req);
   const auth = requestTokenAuth(req, id);
