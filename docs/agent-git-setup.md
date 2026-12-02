@@ -133,6 +133,7 @@ Nothing is written if even one spec is refused. The agent corrects the refused s
 | `does not hold a GitHub token` | The environment variable the profile names is empty or is not a token |
 | `must be exactly one commit on top of origin/…`, `is not a new spec file in the places the rules allow` | Only the branch `write` made is pushed: one commit, new spec files only |
 | `is already on GitHub`, `GitHub did not confirm the repository` | An existing remote branch is never pushed to, and the repository GitHub answers for must be the one in your profile |
+| `origin/main in your checkout is … but main on GitHub is …` | GitHub's base branch has moved on since you last fetched (for example a pull request was merged), so a spec file may already exist there. Run `git fetch origin` in your checkout and make the request again. Nothing was pushed; the branch stays local |
 | `was pushed, but GitHub did not open the pull request` | The branch is on GitHub but the pull request was not made: open it yourself there |
 | `the call to GitHub failed (URLError: [SSL: CERTIFICATE_VERIFY_FAILED] ...)` | The Python that runs the tool has no certificates installed (python.org's Python on a Mac, until you run `Install Certificates.command` in its folder under `/Applications`). `doctor.py` shows it as `certificates` when mode `pr` is allowed. Nothing was pushed |
 
