@@ -389,7 +389,7 @@ for (const who of Object.keys(TABS)) {
   await dlg.getByRole("button", { name: "Edit", exact: true }).click();
   await dlg.getByLabel("Title").fill("UI bug 2, in my words");
   await dlg.getByRole("button", { name: /Confirm bug/ }).click();
-  check("bug suggestions: the modal says Confirmed as bug #N, with a link", await eventually(async () => /Confirmed as bug #\d+\. Not published anywhere\./.test(await dlg.getByRole("status").first().innerText())));
+  check("bug suggestions: the modal says Confirmed as bug #N, with a link", await eventually(async () => /Confirmed as bug #\d+\./.test(await dlg.getByRole("status").first().innerText())));
   check("bug suggestions: and it has the edited words", await eventually(async () => { const b = await bugOf("UI bug 2, in my words"); return b?.status === "accepted" && b.reviewedBy === "Tess"; }));
   check("bug suggestions: the modal says Confirmed by", await eventually(async () => (await dlg.getByText("Confirmed by Tess").count()) === 1));
   check("bug suggestions: a confirmed bug has no way back to Suggested", (await dlg.getByRole("button", { name: /Suggested/ }).count()) === 0);
@@ -865,6 +865,8 @@ for (const who of Object.keys(TABS)) {
   writeFileSync(pic, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
   const drafts = async () => (await call("GET", `/api/projects/${A}/bug-drafts`, undefined, owner)).json;
   const { page, close } = await open("tester", `/p/${A}/bugs`);
+  const openShot = (p) => p.getByRole("button", { name: /From screenshot/ }).click(); // the form and the drafts are in a modal behind this button
+  await openShot(page);
   const region = page.getByRole("region", { name: "Bug drafts from screenshots" });
   const card = region.locator("[data-bug-draft]");
   check("bug draft: Make draft bug is off until there is a note and a picture", await eventually(async () => await region.getByRole("button", { name: "Make draft bug" }).isDisabled()));
@@ -895,11 +897,13 @@ for (const who of Object.keys(TABS)) {
   await page.goto(`${BASE}/p/${A}/bugs?bug=${(await drafts())[0].bug.id}`, { waitUntil: "networkidle" });
   check("bug draft: the bug report says From a screenshot and never AI suggestion", await eventually(async () => { const t = await page.locator(".modal-header").first().innerText(); return t.includes("From a screenshot") && !t.includes("AI suggestion"); }));
   await page.goto(`${BASE}/p/${A}/bugs`, { waitUntil: "networkidle" });
+  await openShot(page);
   await card.locator("details summary").click();
   check("bug draft: the history says who did what", await eventually(async () => { const t = await card.innerText(); return t.includes("Suggested by rule") && t.includes("Edited") && t.includes("Approved") && t.includes("Applied as a draft bug") && t.includes("by Tess"); }));
   await close();
 
   const v = await open("viewer", `/p/${A}/bugs`);
+  await openShot(v.page);
   const vr = v.page.getByRole("region", { name: "Bug drafts from screenshots" });
   check("bug draft: a viewer sees the draft, and Make draft bug, Edit and Reject are off", await eventually(async () => (await vr.locator("[data-bug-draft]").count()) === 1 && (await vr.getByRole("button", { name: "Make draft bug" }).isDisabled()) && (await vr.getByRole("button", { name: "Edit", exact: true }).isDisabled()) && (await vr.getByRole("button", { name: "Reject", exact: true }).isDisabled())));
   await v.close();

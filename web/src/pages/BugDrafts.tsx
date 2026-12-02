@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, Check, Pencil, Undo2 } from "lucide-react";
 import { api, formatDateTime } from "../api";
-import { useToast } from "../components/ui";
+import { Modal, useToast } from "../components/ui";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { EditScope } from "../components/Access";
@@ -26,6 +26,18 @@ const KIND: Record<string, string> = { suggested: "Suggested by rule", edited: "
  * makes a bug report that stays proposed: accepting it as a real bug is the bug review's decision. Nothing is generated or run.
  */
 export function BugDrafts({ pid }: { pid: string }) {
+  const [open, setOpen] = useState(false);
+  const { data } = useQuery({ queryKey: ["bug-drafts", pid], queryFn: () => api.get<BugDraft[]>(`/api/projects/${pid}/bug-drafts`) });
+  const waiting = (data ?? []).filter((d) => d.status === "proposed" || d.status === "draft").length;
+  return (
+    <>
+      <Button onClick={() => setOpen(true)} title="Make a draft bug report from a screenshot and a short note"><Camera size={14} /> From screenshot{waiting > 0 && <span className="count">{waiting}</span>}</Button>
+      {open && <Modal title="Report from screenshot" onClose={() => setOpen(false)} width={760}><DraftsPanel pid={pid} /></Modal>}
+    </>
+  );
+}
+
+function DraftsPanel({ pid }: { pid: string }) {
   const toast = useToast();
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -58,8 +70,7 @@ export function BugDrafts({ pid }: { pid: string }) {
   };
 
   return (
-    <section className="auto-suggestions bug-drafts" aria-label="Bug drafts from screenshots">
-      <h4>Report from screenshot</h4>
+    <section className="bug-drafts" aria-label="Bug drafts from screenshots">
       <EditScope>
         <div className="col" style={{ gap: 10 }}>
           <div className="field">

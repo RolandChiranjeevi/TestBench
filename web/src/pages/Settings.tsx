@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { CiTokens } from "../components/CiTokens";
 import { Link, Navigate, NavLink, useLocation, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, KeyRound, LogIn, LogOut, Pencil, ShieldAlert, Trash2, Upload } from "lucide-react";
@@ -60,7 +61,7 @@ export function SettingsPage() {
           <ImportSection pid={Number(pid)} />
         ) : (
           <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16, maxWidth: 760 }}>
-            {id === "agent" && <><AgentAccess pid={Number(pid)} /><ProposalAccess pid={Number(pid)} /><RequestAccess pid={Number(pid)} /><TestAccount pid={Number(pid)} /></>}
+            {id === "agent" && <><AgentAccess pid={Number(pid)} /><CiTokens pid={String(pid)} /><ProposalAccess pid={Number(pid)} /><RequestAccess pid={Number(pid)} /><TestAccount pid={Number(pid)} /></>}
             {id === "project" && <ProjectSection pid={Number(pid)} />}
             {id === "members" && <MembersSection pid={Number(pid)} />}
             {id === "shortcuts" && <Shortcuts />}
