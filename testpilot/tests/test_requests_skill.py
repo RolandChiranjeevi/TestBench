@@ -1312,7 +1312,7 @@ class OneRequestOrSeveralTests(unittest.TestCase):
 
     def test_with_several_the_user_chooses_and_nothing_else_is_asked_before_the_confirmation(self):
         step3 = self.step3()
-        self.assertIn("**If several are waiting, ask which one** to work on, or none, ending with `` `Reply with the number of the request, or none.` `` (rule 14), and nothing else", step3)
+        self.assertIn("**If several are waiting, ask which one** to work on, or none, ending with `` **Reply with the number of the request, or `none`.** `` (rule 14), and nothing else", step3)
         self.assertIn('no summary of what it will do and no "go ahead?"', step3)
         self.assertIn("Do not pick one for the user, and do not work through several.", step3)
 

@@ -94,7 +94,7 @@ a plan, not a mode. The one exception is the production question of this read-on
 ## 2. The one confirmation
 
 **First, production.** When the request does not say production and the host name does not say `prod` or `production` (step 1, item 5), ask **no** separate question: the confirmation shows
-`production: no (as chosen in the request)`, and the user's `yes` covers it. In the other cases ask "Is <the address> a production environment?", ending with the answer line `` `Answer yes, no or not sure.` `` (rule 14). If the user says yes, two separate messages are needed before anything else: first the user confirms that it is
+`production: no (as chosen in the request)`, and the user's `yes` covers it. In the other cases ask "Is <the address> a production environment?", ending with the answer line `` **Answer `yes`, `no` or `not sure`.** `` (rule 14). If the user says yes, two separate messages are needed before anything else: first the user confirms that it is
 production, then (in a new message) that the exploration, which is read-only, may run against it. Wait for each. No file is written for them. If the user says no, go on.
 
 **Then show the confirmation, once, in one message.** Fill it from the real values; do not shorten what it says it will not do. The details go in a code block, and **the question goes after the
@@ -126,7 +126,7 @@ Leave the `Checks:` line out when the request chose none. When `check` printed `
 Fill the `Git:` line from what `check` printed (`checkout:`, `tests-dir:` and `branch:`, with the request number). When **no** spec file will be made (the request did not ask for them, there is no
 profile, or `check` said `mode: off` or failed), the line is instead `Git:           Not made: spec files (<the reason, in a few words>)`.
 
-`Reply yes to go ahead. Anything else means no.`
+**Reply `yes` to go ahead. Anything else means `no`.**
 
 The user's `yes` also confirms the `Git:` line: it is the only thing that lets step 5b write a branch, and a request never does.
 

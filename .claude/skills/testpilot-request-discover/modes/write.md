@@ -95,7 +95,7 @@ The address, the environment, the name and the note of the request, and what a p
 ## 2. The one confirmation
 
 **First, production.** When the host name does not say `prod` or `production` (step 1, item 5), ask **no** separate question: the confirmation shows `production: no (as chosen in the request)`, and the user's `yes` covers it.
-When it does, ask "Is <the address> a production environment?" **as a message of its own**, with nothing else in it but the answer line `` `Answer yes, no or not sure.` `` (rule 14), and wait for the answer: **never put the confirmation in the same message**, because one `yes` would then answer both (demo run #38).
+When it does, ask "Is <the address> a production environment?" **as a message of its own**, with nothing else in it but the answer line `` **Answer `yes`, `no` or `not sure`.** `` (rule 14), and wait for the answer: **never put the confirmation in the same message**, because one `yes` would then answer both (demo run #38).
 If the user says yes, or is not sure, **stop**: this skill does not act on a production address. Say that the read-only discover can
 look at it (`modes/read.md`, with its two separate confirmations for production), and go to step 7. Nothing is written. If the user says no, go on.
 
@@ -141,7 +141,7 @@ Fill the `Depth:`, `Looking at:` and `Limits:` lines with the numbers of the req
 Fill the `Git:` line from what `check` printed (`checkout:`, `tests-dir:` and `branch:`, with the request number). When **no** spec file will be made (the request did not ask for them, or `check` said
 `mode: off` or failed), the line is instead `Git:           Not made: spec files (<the reason, in a few words>)`.
 
-`Reply yes to go ahead. Anything else means no.`
+**Reply `yes` to go ahead. Anything else means `no`.**
 
 The user's `yes` also confirms the `Git:` line: it is the only thing that lets step 5b write a branch, and a request never does.
 
@@ -166,7 +166,7 @@ Use the available Playwright MCP browser tools, and **only** these (**never** wi
 - **Login.** Open the address first (a navigation and a snapshot are not actions). If it shows a login, or sends you to one, and neither the confirmation nor the user's reply said that they are
   logged in or that you should skip it, **stop once, before any action**, so that the user can log in at the start and then leave. If the address shows no login and you meet one later (an account
   page that redirects to a login), stop **once** then. Say what you found, ask the user to **log in themselves in the browser window**, with an
-  account they can lose or reset, and to tell you to go on in a new message, or to say "skip"; end with `` `Log in in the browser window, then reply go on. Or reply skip.` `` (rule 14). If they skip, note the area as a coverage gap and carry on. Stop for this **once**, not at every
+  account they can lose or reset, and to tell you to go on in a new message, or to say "skip"; end with `` **Log in in the browser window, then reply `go on`. Or reply `skip`.** `` (rule 14). If they skip, note the area as a coverage gap and carry on. Stop for this **once**, not at every
   login you meet. If the user logs in, open a page that needs it (the account page, for example) to see that it worked before you rely on it. Never ask for, read, type or look for a
   password, a token or a cookie. After the login you act as that account: it may see and change what it may see and change.
 - **Made-up data.** A name such as "Test Person", an address such as `test+12@example.com` (the reserved domain `example.com`, which delivers nowhere), a short text such as "TestPilot test".

@@ -104,7 +104,7 @@ class WhenItIsUsedTests(unittest.TestCase):
         self.assertIn("If the user says yes, or is not sure, **stop**: this skill does not act on a production address.", step2)
         # demo #38: two questions in one message made one "yes" answer both, and the first was lost in the long text
         self.assertIn("ask **no** separate question: the confirmation shows `production: no (as chosen in the request)`", step2)
-        self.assertIn("**as a message of its own**, with nothing else in it but the answer line `` `Answer yes, no or not sure.` `` (rule 14), and wait for the answer: **never put the confirmation in the same message**", step2)
+        self.assertIn("**as a message of its own**, with nothing else in it but the answer line `` **Answer `yes`, `no` or `not sure`.** `` (rule 14), and wait for the answer: **never put the confirmation in the same message**", step2)
         self.assertLess(step2.index("**First, production.**"), step2.index("**Then show the confirmation"))
         self.assertIn("Act on a production address, ever", TEXT)
         self.assertIn("| Is the target production? | **stays, and a yes ends this skill** (step 2): it never acts on production |", TEXT)
@@ -128,7 +128,7 @@ class ConfirmationTests(unittest.TestCase):
         self.assertNotIn("Reply", block)
         self.assertNotIn("yes", block)
         self.assertTrue(block.startswith("Request 12 · Checkout: discover, reading and writing"), "the first line has the number, the name and the mode")
-        self.assertIn("`Reply yes to go ahead. Anything else means no.`", step2.split("```")[2])
+        self.assertIn("**Reply `yes` to go ahead. Anything else means `no`.**", step2.split("```")[2])
         self.assertIn("the question goes after the block, outside it, as the answer line in inline code (rule 14)", flat(step2))
 
     def test_it_says_what_it_may_do_what_it_will_not_do_and_what_can_change(self):
@@ -195,7 +195,7 @@ class ActingRulesTests(unittest.TestCase):
         self.assertIn("Open the address first (a navigation and a snapshot are not actions).", step3)
         self.assertIn("If the address shows no login and you meet one later (an account page that redirects to a login), stop **once** then.", step3)
         self.assertNotIn("after you have looked at the pages that need no login", step3)
-        self.assertIn("or to say \"skip\"; end with `` `Log in in the browser window, then reply go on. Or reply skip.` `` (rule 14). If they skip, note the area as a coverage gap and carry on.", step3)
+        self.assertIn("or to say \"skip\"; end with `` **Log in in the browser window, then reply `go on`. Or reply `skip`.** `` (rule 14). If they skip, note the area as a coverage gap and carry on.", step3)
         self.assertIn("Stop for this **once**, not at every login you meet.", step3)
         self.assertIn("open a page that needs it (the account page, for example) to see that it worked before you rely on it.", step3)
         self.assertIn("| A login | **the user's own**, in the browser window, after **one** stop (step 3) |", TEXT)
