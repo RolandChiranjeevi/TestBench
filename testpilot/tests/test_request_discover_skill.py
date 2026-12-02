@@ -359,7 +359,7 @@ class FindingsTests(unittest.TestCase):
     def test_the_kinds_it_writes_are_kinds_the_helper_sends_and_the_linking_names_are_the_helpers(self):
         table = section("4. Write the findings")
         kinds = set(re.findall(r"^\| `[a-z]+` \| `([a-z_]+)` \|", table, re.M))
-        self.assertEqual(kinds, {"plan_item", "coverage_gap", "test_case", "observation", "bug_report"})
+        self.assertEqual(kinds, {"plan_item", "coverage_gap", "test_case", "observation", "bug_report", "requirement"})
         self.assertLessEqual(kinds, set(request_call.FINDING_KINDS))
         self.assertIn("and `ref`, a short name of its own in the file", table)
         self.assertIn("`planItemRef` (the `ref` of its plan item, which must come **earlier** in the same file)", table)

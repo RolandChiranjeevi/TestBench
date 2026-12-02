@@ -36,7 +36,7 @@ ACTIONS = ("list", "claim", "release", "result", "case-results", "findings", "lo
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 TOKEN = re.compile(r"tbrq_[A-Za-z0-9_-]{1,195}")  # a request token: its prefix and base64url, at most 200 characters (what TestBench accepts)
 SEND_MAX = {"result": 5 * 1024 * 1024, "case-results": 256 * 1024, "findings": 2 * 1024 * 1024, "load-result": 1024 * 1024}  # the most TestBench takes: the report of a re-run, the results of a run request's test cases, and a file of findings
-FINDING_KINDS = ("test_case", "bug_report", "observation", "manual_test_suggestion", "plan_item", "coverage_gap")  # the list of server/agentfindings.ts (test_requests_skill.py checks it)
+FINDING_KINDS = ("test_case", "bug_report", "observation", "manual_test_suggestion", "plan_item", "coverage_gap", "requirement")  # the list of server/agentfindings.ts (test_requests_skill.py checks it)
 KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,60}(:[a-z0-9][a-z0-9._-]{0,60}){1,2}")  # the same shape as KEY_RX in server/agentdedupe.ts
 # The done-note of a discover (modes/read.md and modes/write.md, step 6): only counts and these fixed words. Körning 6b-6d (#27-#29) each added words of their own.
 DISCOVER_NOTE = re.compile(r"Discover done: \d+ plan items?, \d+ coverage gaps?, \d+ test cases?, \d+ observations?, \d+ bug reports?, \d+ screenshots?(?: added)?\. "
