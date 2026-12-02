@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, BookOpenCheck, Bot, Copy, Link2, Check, ChevronsUpDown, CircleDot, Folder, Lightbulb, Loader2, Plus, Trash2, X, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpenCheck, Bot, Copy, Link2, Check, ChevronsUpDown, CircleDot, Folder, Lightbulb, ListChecks, Loader2, Plus, Trash2, X, TriangleAlert } from "lucide-react";
 import { api, timeAgo, type CaseDetail, type Priority, type Requirement, type Suite } from "../api";
 import { ConfirmModal, FrameworkBadge, Modal, PriorityIcon, PRIORITY_LABEL, StatusIcon, useToast } from "../components/ui";
 import { Button } from "../components/Button";
 import { EditScope, useCan } from "../components/Access";
+import { AGENT_PROPOSED_TAG, isUnreviewedAgentDraft } from "../casePick";
 import { AutomationSuggestions } from "./AutomationSuggestions";
 
 interface DraftStep { uid: string; id?: number; action: string; expected: string }
@@ -232,7 +233,7 @@ export function CaseEditor({ caseId, suites, onClose, onDeleted, onDuplicated }:
               {(["critical", "high", "medium", "low"] as const).map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
             </select>
           </label>
-          <label className="pill" title="Status">
+          {!isUnreviewedAgentDraft(draft) && <label className="pill" title="Status">
             <CircleDot size={13} style={{ color: draft.status === "ready" ? "var(--passed-fg)" : draft.status === "draft" ? "var(--text-3)" : "var(--failed-fg)" }} />
             {draft.status[0].toUpperCase() + draft.status.slice(1)}
             <ChevronsUpDown size={11} className="faint" />
@@ -241,10 +242,31 @@ export function CaseEditor({ caseId, suites, onClose, onDeleted, onDuplicated }:
               <option value="ready">Ready</option>
               <option value="deprecated">Deprecated</option>
             </select>
-          </label>
-          {data.proposal && <span className="chip" title="Made from an AI suggestion by a test agent"><Lightbulb size={11} aria-hidden="true" /> AI suggestion{draft.status === "draft" ? " · Draft" : ""}</span>}
+          </label>}
+          {data.proposal && <span className="chip" title="Made from an AI suggestion by a test agent"><Lightbulb size={11} aria-hidden="true" /> AI suggestion</span>}
           <TagInput tags={draft.tags} onChange={(tags) => update({ tags }, true)} />
         </div>
+
+        {(data.planItem || data.proposal) && (
+          <div className="origin" role="status">
+            {data.planItem && (
+              <div className="origin-row" data-plan-item={data.planItem.sourceId}>
+                <ListChecks size={13} aria-hidden="true" />
+                <span>Planned in <Link to={`/p/${pid}/test-plan?audit=${data.planItem.auditId}`} title={data.planItem.auditTitle}><span className="mono">{data.planItem.sourceId}</span> · {data.planItem.title}</Link> <span className="faint">({data.planItem.status === "proposed" ? "not reviewed yet" : data.planItem.status})</span></span>
+              </div>
+            )}
+            {data.proposal && (
+              <div className="origin-row">
+                <Lightbulb size={13} aria-hidden="true" />
+                <span className="grow">
+                  From the agent suggestion <Link to={`/p/${pid}/manual-tests?test=${data.proposal.id}`}>{data.proposal.title}</Link>{data.created_by ? `, made into a case by ${data.created_by}` : ""}. A newer version waits there; it never changes this case by itself.
+                  {draft.status === "draft" && " This is a draft until you mark it ready."}
+                </span>
+                {draft.status === "draft" && <Button needs="tester" variant="primary" size="sm" onClick={() => update({ status: "ready" }, true)}>Mark ready</Button>}
+              </div>
+            )}
+          </div>
+        )}
 
         <section>
           <div className="section-label">Description</div>
@@ -319,23 +341,6 @@ export function CaseEditor({ caseId, suites, onClose, onDeleted, onDuplicated }:
           </Button>
         </section>
 
-        {data.proposal && draft.status === "draft" && (
-          <div className="card" role="status" style={{ padding: "10px 12px", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", borderColor: "var(--accent)" }}>
-            <Lightbulb size={15} aria-hidden="true" />
-            <span className="grow">Made from an AI suggestion. It is a draft until you mark it ready.</span>
-            <Button needs="tester" variant="primary" size="sm" onClick={() => update({ status: "ready" }, true)}>Mark ready</Button>
-          </div>
-        )}
-        {data.planItem && (
-          <div className="card" style={{ padding: "8px 12px", fontSize: "var(--fs-md)" }} data-plan-item={data.planItem.sourceId}>
-            Planned in <Link to={`/p/${pid}/test-plan?audit=${data.planItem.auditId}`} title={data.planItem.auditTitle}><span className="mono">{data.planItem.sourceId}</span> · {data.planItem.title}</Link>, a plan item the test agent made with this case ({data.planItem.status === "proposed" ? "not reviewed yet" : data.planItem.status}).
-          </div>
-        )}
-        {data.proposal && (
-          <div className="card" style={{ padding: "8px 12px", fontSize: "var(--fs-md)" }}>
-            Made from an AI suggestion by a test agent: <Link to={`/p/${pid}/manual-tests?test=${data.proposal.id}`}>{data.proposal.title}</Link>.{data.created_by ? ` Made into a test case by ${data.created_by}.` : ""} A newer version from the agent waits there until you choose to use it; it never changes this case by itself.
-          </div>
-        )}
         <section>
           <div className="section-label">
             <BookOpenCheck size={13} /> Requirements <span className="faint">{data.requirements.length}</span>
@@ -374,7 +379,7 @@ export function CaseEditor({ caseId, suites, onClose, onDeleted, onDuplicated }:
               {data.automated.map((a) => (
                 <div key={a.id} className="row" style={{ padding: "8px 12px", borderBottom: "1px solid var(--border)" }}>
                   <StatusIcon status={a.last_status} />
-                  <span className="truncate grow" title={a.full_name}>{a.title}</span>
+                  <Link className="truncate grow" to={`/p/${pid}/automated?q=${encodeURIComponent(a.title)}`} title={`${a.full_name}: show in Automated tests`}>{a.title}</Link>
                   <span className="faint truncate mono" style={{ maxWidth: 180 }}>{a.file}</span>
                   <FrameworkBadge framework={a.framework} />
                 </div>
@@ -383,7 +388,7 @@ export function CaseEditor({ caseId, suites, onClose, onDeleted, onDuplicated }:
           )}
         </section>
 
-        <AutomationSuggestions pid={pid ?? ""} scope={{ kind: "case", caseId }} itemStatus={data.status} />
+        {data.automated.length === 0 && <AutomationSuggestions pid={pid ?? ""} scope={{ kind: "case", caseId }} itemStatus={data.status} />}
 
         <section>
           <div className="section-label">History</div>
@@ -471,9 +476,11 @@ function TagInput({ tags, onChange }: { tags: string[]; onChange: (t: string[]) 
       {tags.map((t) => (
         <span key={t} className="chip">
           {t}
-          <button className="bare" style={{ width: "auto", cursor: "pointer", display: "grid" }} onClick={() => onChange(tags.filter((x) => x !== t))} aria-label={`Remove tag ${t}`}>
-            <X size={10} />
-          </button>
+          {t !== AGENT_PROPOSED_TAG && ( // it is a mark the agent sets, not a label a person can take off
+            <button className="bare" style={{ width: "auto", cursor: "pointer", display: "grid" }} onClick={() => onChange(tags.filter((x) => x !== t))} aria-label={`Remove tag ${t}`}>
+              <X size={10} />
+            </button>
+          )}
         </span>
       ))}
       <input

@@ -81,8 +81,8 @@ export function AutomationSuggestions({ pid, scope, itemStatus }: { pid: string;
   const suggest = () => ask(askUrl);
 
   return (
-    <section className="auto-suggestions" aria-label={isCase ? "Playwright spec" : "Automation suggestions"}>
-      <h4>{isCase ? "Playwright spec" : "Automation suggestions"}</h4>
+    <section className={isCase ? undefined : "auto-suggestions"} aria-label={isCase ? "Playwright spec" : "Automation suggestions"}>
+      {isCase ? <div className="section-label"><FileCode size={13} /> Playwright spec</div> : <h4>Automation suggestions</h4>}
       {itemStatus !== eligible
         ? <p className="faint">{isCase ? "Make this test case ready to create a Playwright spec for it." : `Approve this ${noun} to get an automation suggestion for it.`}</p>
         : (

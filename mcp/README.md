@@ -11,7 +11,7 @@ TestBench starts nothing: the request waits until an agent takes it. TestBench n
 | `testbench_get_next_request` | Lists the waiting requests of the project (the one a person put first, then the oldest) and takes the first one that is still free (`claim`). Only one request of a project runs at a time: while another is taken, nothing can be taken, and the answer is `{"request": null, "reason": "…"}` with the reason (which request runs). Returns `{"request": null}` when nothing waits. If another agent takes one at the same moment, it moves on to the next. |
 | `testbench_update_request_status` | `done`: the work is finished (`complete`, with an optional `note`, `result_run_id` and `result_audit_id`). A **run** request can only be finished when every test case has a result. If a test case names automated tests or spec files, hand in the Playwright report **before** `done` (see "Automated tests and spec files" below): afterwards it is refused, and the answer carries a `warning`. `released`: give the request back so that it waits again (`release`, with an optional reason in `note`; results already reported stay). Only the token that took the request can do either. |
 | `testbench_report_results` | Reports a result for each test case you ran of a **run** request you took (`request_id`, `results`); see "Run requests" below. |
-| `testbench_create_finding` | Hands in one finding of a **discover** request you took (`request_id`), as a draft or a proposal for a person to review. `kind` is `test_case`, `bug_report`, `observation`, `manual_test_suggestion`, or a part of the request's **plan**: `plan_item` or `coverage_gap`; see "Findings" and "The plan of a discover" below. |
+| `testbench_create_finding` | Hands in one finding of a **discover** request you took (`request_id`), as a draft or a proposal for a person to review. `kind` is `test_case`, `bug_report`, `observation`, `manual_test_suggestion`, or a part of the request's **plan**: `plan_item` or `coverage_gap`, or a `requirement` proposal; see "Findings" and "The plan of a discover" below. |
 
 ### Run requests
 
@@ -69,11 +69,12 @@ A finding is never an approval. TestBench decides what it becomes, and the tool 
 
 | `kind` | Becomes | Fields |
 | --- | --- | --- |
-| `test_case` | a **draft** test case, marked as made by the agent (tag `agent-proposed`), in no folder | `title`, `description`, `preconditions`, `priority`, `steps` as `[{action, expected}]`, and optionally `planItem` (see below) |
+| `test_case` | a **draft** test case, marked as made by the agent (tag `agent-proposed`), in no folder | `title`, `description` (what the test does, what it verifies and why, not the steps again), `preconditions`, `priority`, `steps` as `[{action, expected}]`, and optionally `planItem` (see below) |
 | `bug_report` | a **proposed** bug report, with the agent's severity only as a suggestion | `title`, `description`, `steps` as `[string]`, `expected`, `actual`, `environment`, `url`, `severity` (`low` to `critical`) |
 | `observation` | an **observed** observation of the new kind *Exploratory* | `title`, `severity` (`info` to `critical`), `evidence`, `recommendation`, `source` |
 | `manual_test_suggestion` | a **proposed** manual test | `title`, `description`, `preconditions`, `priority`, `steps` as `[string]`, `expected`, `category` |
 | `plan_item` | a **proposed** plan item in the plan of the request | `title` (at most 200), `type`, `risk`, `priority`, `readiness` (`ready` or `needs-clarification`), `preconditions`, `testData`, `steps` as `[string]`, `acceptanceCriteria`, `automation`, `requirements` as `[string]` |
+| `requirement` | a **proposed** requirement (a requirement proposal, never a requirement until a person approves it); a repeat (same `key` or title, or one a person rejected) is dropped and answered `seenAgain` | `title`, `description`, `acceptanceCriteria` (one per line), `rationale`, `priority`, `type` (`functional`, `accessibility`, `responsive`, `security_privacy`, `business_rule`, `usability`), `key` |
 | `coverage_gap` | a **proposed** coverage gap: something the agent did not verify | `description` (required, at most 5000, and no `title`), `requirements` as `[string]` |
 
 The answer says what was made: `{"kind", "id", "sourceId", "findingsOnRequest"}`. The source id is `$agent-<request>-<n>`, where `n` counts the findings of that request.

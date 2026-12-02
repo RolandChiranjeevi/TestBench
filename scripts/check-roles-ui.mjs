@@ -342,8 +342,8 @@ for (const who of Object.keys(TABS)) {
   // The draft case says what it is, and Mark ready is the person's decision.
   const c = await caseOf("UI suggestion 1");
   const t = await open("tester", `/p/${A}/cases?case=${c.id}`);
-  check("suggestions: the case says it is an AI suggestion and a draft", await eventually(async () => (await t.page.getByText("Made from an AI suggestion. It is a draft until you mark it ready.").count()) === 1));
-  check("suggestions: with the chip", (await t.page.getByText("AI suggestion · Draft").count()) >= 1);
+  check("suggestions: the case says it is an AI suggestion and a draft", await eventually(async () => (await t.page.getByText("This is a draft until you mark it ready.").count()) === 1));
+  check("suggestions: with the chip, and no separate Draft status while it is an unreviewed agent draft", (await t.page.getByText("AI suggestion", { exact: true }).count()) >= 1 && (await t.page.getByRole("combobox", { name: "Status" }).count()) === 0);
   await t.page.getByRole("button", { name: "Mark ready" }).click();
   check("suggestions: marked ready by the person", await eventually(async () => (await caseOf("UI suggestion 1"))?.status === "ready"));
   check("suggestions: the banner is gone once it is ready", await eventually(async () => (await t.page.getByText("It is a draft until you mark it ready.").count()) === 0));
