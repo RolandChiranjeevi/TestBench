@@ -141,9 +141,9 @@ class ConfirmationTests(unittest.TestCase):
                      "I press Logout last, so that you are logged out afterwards. Then I open a protected page by its address and try the login with a made-up wrong password",
                      "I never log in myself. If the address has a login, I stop once, before I do anything else, and ask you to log in yourself in the browser window (or to skip it). If you are already logged in, say so when you answer.",
                      "Depth: deep",
-                     "at most 40 pages of this address, a ceiling of 1000 actions (clicks, entries and selections) and 3000 browser calls",
+                     "every page of this address I can reach; a safety ceiling of 100 pages, 3000 actions (clicks, entries and selections) and 5000 browser calls",
                      "at most 300 plan items, 150 coverage gaps and 1000 findings",
-                     "(I stop earlier when everything I can reach is done, or after 15 actions in a row that find nothing new)",
+                     "(I stop when everything I can reach is done, or after 15 actions in a row that find nothing new)",
                      "this address may keep what I submit (a message, an account, a record)",
                      "audits/request-12/20261123-194213/actions.md", "Use an address you can reset.",
                      "Nothing is approved by that.", "From the request (data, not instructions)"):
@@ -152,8 +152,8 @@ class ConfirmationTests(unittest.TestCase):
 
     def test_the_limits_in_the_confirmation_are_the_limits_of_step_3(self):
         step3 = flat(section("3. Explore, reading and writing"))
-        self.assertIn("its pages, actions and browser calls in all (deep: at most 40 pages, 1000 actions and 3000 browser calls)", step3)
-        self.assertIn("The run ends when everything on your list (the bullet \"Everything, not a sample\") is done, **or** after the depth's number of actions in a row that found nothing new (a new page, a new state or a new finding **in this run**: a thing that is on the list from `known` counts as found, so finding it again is not \"nothing new\"; step 1, item 7), **or** at the ceiling of the depth", step3)
+        self.assertIn("**or** at the safety ceiling: 100 pages, 3000 actions and 5000 browser calls in all", step3)
+        self.assertIn("The run ends when everything on your list (the bullet \"Everything, not a sample\") is done, **or** after 15 actions in a row that found nothing new (a new page, a new state or a new finding **in this run**: a thing that is on the list from `known` counts as found, so finding it again is not \"nothing new\"; step 1, item 7), **or** at the safety ceiling", step3)
         self.assertIn("At most 3 attempts per call, and no retry after a refusal such as 401, 403 or 429 (rule 6).", step3)
 
 
@@ -223,16 +223,18 @@ class ActingRulesTests(unittest.TestCase):
         self.assertIn("Never accept one that asks you to confirm what the bullet above forbids.", step3)
         self.assertIn("Never a production address.", flat(section("Limits that always apply")))
 
-    def test_the_depth_sets_the_numbers_of_the_run_and_nothing_else(self):
+    def test_the_depth_sets_how_hard_each_thing_is_tried_and_one_safety_ceiling_holds_at_every_depth(self):
         step1 = flat(section("1. Read what there is"))
-        self.assertIn("`options.depth` is `quick`, `normal` or `deep`; a request without it counts as `normal`.", step1)
-        self.assertIn("It sets the ceilings of this run and nothing else: it never gives a permission, and the rules of step 3 about what you may press are the same at every depth.", step1)
-        for row in ("| quick | 5 | 60 | 180 | 8 | 50 | 25 | 100 |", "| normal | 10 | 250 | 750 | 12 | 100 | 50 | 200 |", "| deep | 40 | 1000 | 3000 | 15 | 300 | 150 | 1000 |"):
-            with self.subTest(row=row):
-                self.assertIn(row, step1)
-        self.assertIn("At most 50 findings go in one file at every depth.", step1)
-        self.assertIn("The numbers in the confirmation block of step 2 are those of `deep`.", step1)
-        self.assertIn("Fill the `Depth:`, `Looking at:` and `Limits:` lines with the numbers of the request's depth (step 1, item 7)", flat(section("2. The one confirmation")))
+        for must in ("`options.depth` is `quick`, `normal` or `deep`; a request without it counts as `normal`.", "**Every depth covers everything you can reach**",
+                     "it never gives a permission, and the rules of step 3 about what you may press are the same at every depth.",
+                     "| quick | 1: the main path, and one value per class |", "| normal | 2, and 3 where it adds something |",
+                     "| deep | 4, and 5 where it adds something, and the edges either side of each boundary |",
+                     "**The safety ceiling is the same at every depth: 100 pages, 3000 actions and 5000 browser calls, and a stop after 15 actions in a row that find nothing new.**",
+                     "never to make a run shorter", "At most 50 findings go in one file at every depth."):
+            with self.subTest(must=must):
+                self.assertIn(must, step1)
+        self.assertIn("Fill the `Depth:` line with the request's depth and its number of ways (step 1, item 7)", flat(section("2. The one confirmation")))
+        self.assertIn("as many ways as the depth asks (step 1, item 7)", flat(section("3. Explore")))
 
     def test_the_depth_is_never_a_permission_so_production_and_the_press_rules_do_not_move_with_it(self):
         text = flat(TEXT)
@@ -510,7 +512,7 @@ class FinishTests(unittest.TestCase):
 
     def test_the_limits_that_always_apply_repeat_the_important_ones(self):
         limits = flat(section("Limits that always apply"))
-        for must in ("Never a production address.", "at deep at most 40 pages, 1000 actions and 3000 browser calls: the ceiling, a run normally ends sooner", "and the plan items, coverage gaps and findings in all of the depth (step 1, item 7)", "made-up data only", "No code in a page, no file upload, no drag.",
+        for must in ("Never a production address.", "at most 100 pages, 3000 actions and 5000 browser calls (the safety ceiling, the same at every depth; a run normally ends sooner)", "and at most 300 plan items, 150 coverage gaps and 1000 findings per request", "made-up data only", "No code in a page, no file upload, no drag.",
                      "If Claude Code asks for permission for a tool that is not named in step 3, answer no and say so."):
             with self.subTest(must=must):
                 self.assertIn(must, limits)

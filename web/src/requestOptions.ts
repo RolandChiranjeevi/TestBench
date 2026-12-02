@@ -33,9 +33,9 @@ export const CHECKS = [
 ] as const;
 
 export const DEPTHS = [
-  { value: "quick", label: "Quick", title: "A short look: few pages and few actions. For a first impression or a small change." },
-  { value: "normal", label: "Normal", title: "The usual amount of work for a page or a small site." },
-  { value: "deep", label: "Deep", title: "As far as it can go: every page, flow and form it can reach, with a very high ceiling. It takes the longest. It never gives the agent more permissions." },
+  { value: "quick", label: "Quick", title: "Everything it can reach, each thing tried once. For a first impression or a small change." },
+  { value: "normal", label: "Normal", title: "Everything it can reach, each thing tried two or three ways." },
+  { value: "deep", label: "Deep", title: "Everything it can reach, each thing tried four or five ways, with the edges of every limit. It takes the longest. It never gives the agent more permissions." },
 ] as const;
 
 export type TargetMode = (typeof TARGET_MODES)[number]["value"];
