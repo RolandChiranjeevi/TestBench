@@ -9,6 +9,7 @@ import { SEVERITY_LOOK } from "../statuses";
 import { Button, buttonClass } from "../components/Button";
 import { BugDrafts } from "./BugDrafts";
 import { useCan } from "../components/Access";
+import { DetailBody, DetailHeader, DetailPane } from "../components/DetailPane";
 import { ImportHint } from "../importLink";
 
 type Status = "proposed" | "accepted" | "rejected" | "duplicate";
@@ -168,7 +169,8 @@ export function BugReportsPage() {
   const showNew = (kind: "ci" | "audit") => { setTab("all"); setPresence(""); setFilter({ ...NO_FILTER, new: kind }); };
 
   return (
-    <>
+    <div className="split">
+      <div className="pane grow" style={{ display: "flex", flexDirection: "column" }}>
       <div className="topbar">
         <h1>Bug reports</h1>
         <span className="spacer" />
@@ -237,7 +239,7 @@ export function BugReportsPage() {
           </Empty>
         ) : (
           data.items.map((b) => (
-            <div key={b.id} className="list-row suggestion-row">
+            <div key={b.id} className={`list-row suggestion-row${open === b.id ? " selected" : ""}`} aria-current={open === b.id ? "true" : undefined}>
               <button className="row-main" onClick={() => setOpen(b.id)}>
               <span className="id mono truncate" style={{ width: 96 }} title={b.testKey ?? b.sourceId}>{b.status === "accepted" ? `bug #${b.id}` : b.source === "ci" ? `#${b.id}` : b.sourceId}</span>
               <span className="title">{b.title}</span>
@@ -268,17 +270,18 @@ export function BugReportsPage() {
                 <span className="faint" title={b.auditTitle}>{timeAgo(b.importedAt)}</span>
               </span>
               </button>
-              <span className="row-actions">
+              {!open && <span className="row-actions">
                 {b.status === "proposed" && <Button needs="tester" variant="primary" size="sm" disabled={deciding} onClick={() => decide(b, "accepted")}><Check size={13} /> Confirm bug</Button>}
                 {b.status === "proposed" && <Button needs="tester" size="sm" disabled={deciding} title="Not a bug, or not now. It goes to Dismissed, and you can restore it." onClick={() => decide(b, "rejected")}>Dismiss</Button>}
                 {b.status === "rejected" && <Button needs="tester" size="sm" disabled={deciding} onClick={() => decide(b, "proposed")}><Undo2 size={13} /> Restore to Suggested</Button>}
-              </span>
+              </span>}
             </div>
           ))
         )}
       </div>
-      {open && <DetailModal id={open} pid={pid!} onClose={() => setOpen(null)} onOpen={setOpen} />}
-    </>
+      </div>
+      {open && <BugDetail key={open} id={open} pid={pid!} onClose={() => setOpen(null)} onOpen={setOpen} />}
+    </div>
   );
 }
 
@@ -291,7 +294,7 @@ export function useRefresh(pid: string) {
 
 // ---------- One report ----------
 
-function DetailModal({ id, pid, onClose, onOpen }: { id: number; pid: string; onClose: () => void; onOpen: (id: number) => void }) {
+function BugDetail({ id, pid, onClose, onOpen }: { id: number; pid: string; onClose: () => void; onOpen: (id: number) => void }) {
   const canEdit = useCan("tester");
   const toast = useToast();
   const refresh = useRefresh(pid);
@@ -306,7 +309,7 @@ function DetailModal({ id, pid, onClose, onOpen }: { id: number; pid: string; on
   const run = <T,>(fn: () => Promise<T>, ok?: string) => fn().then((r) => { refresh(); if (ok) toast("success", ok); return r; }).catch((e: Error) => { toast("error", e.message); });
   const post = (path: string, body?: unknown, ok?: string) => run(() => api.post(`/api/bug-reports/${id}/${path}`, body), ok);
 
-  if (!b) return <Modal title="Bug report" onClose={onClose} width={820}><ListSkeleton rows={4} /></Modal>;
+  if (!b) return <DetailPane label="Bug report" onClose={onClose}><DetailHeader id={<span className="faint">Bug report</span>} onClose={onClose} /><DetailBody><ListSkeleton rows={4} /></DetailBody></DetailPane>;
   const startEdit = () => {
     setDraft({ title: b.title, description: b.description, steps: b.steps.join("\n"), expected: b.expected, actual: b.actual, environment: b.environment, url: b.url });
     setEditing(true);
@@ -335,18 +338,13 @@ function DetailModal({ id, pid, onClose, onOpen }: { id: number; pid: string; on
   const guarded = b.status === "accepted" || b.publications.length > 0;
 
   return (
-    <Modal
-      title={<span className="row" style={{ gap: 8 }}><Origin source={b.source} fromScreenshot={b.fromScreenshot} />{b.source !== "ci" && <span className="mono faint">{b.sourceId}</span>}<span className="chip">{b.status === "accepted" ? `Confirmed · bug #${b.id}` : DECISION_WORD[b.status]}</span></span>}
-      onClose={onClose}
-      width={820}
-      footer={
-        <>
-          <Button needs="tester" variant="ghost" style={DANGER} onClick={() => setDeleting(true)}><Trash2 size={13} /> Delete</Button>
-          <span className="spacer" />
-          <Button onClick={onClose}>Close</Button>
-        </>
-      }
-    >
+    <DetailPane label="Bug report" onClose={onClose}>
+      <DetailHeader
+        id={<span className="row" style={{ gap: 8 }}><Origin source={b.source} fromScreenshot={b.fromScreenshot} />{b.source !== "ci" && <span className="mono faint">{b.sourceId}</span>}<span className="chip">{b.status === "accepted" ? `Confirmed · bug #${b.id}` : DECISION_WORD[b.status]}</span></span>}
+        actions={<Button needs="tester" variant="danger" size="sm" icon title="Delete report" aria-label="Delete report" onClick={() => setDeleting(true)}><Trash2 size={14} /></Button>}
+        onClose={onClose}
+      />
+      <DetailBody>
       <div className="col" style={{ gap: 14 }}>
         {b.pendingUpdate && (
           <div className="card" style={{ padding: 12, borderColor: "var(--accent)" }}>
@@ -367,6 +365,29 @@ function DetailModal({ id, pid, onClose, onOpen }: { id: number; pid: string; on
             {(b.pendingUpdate.evidenceAdded > 0 || b.pendingUpdate.evidenceRemoved > 0) && (
               <div className="faint" style={{ marginTop: 6 }}>Evidence: {b.pendingUpdate.evidenceAdded} added, {b.pendingUpdate.evidenceRemoved} removed.</div>
             )}
+          </div>
+        )}
+
+        {editing ? (
+          <div className="col" style={{ gap: 8 }}>
+            <input className="input" aria-label="Title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+            <textarea className="textarea" aria-label="Description" rows={4} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder="Description" />
+            <textarea className="textarea" aria-label="Steps, one per line" rows={4} value={draft.steps} onChange={(e) => setDraft({ ...draft, steps: e.target.value })} placeholder="Steps, one per line" />
+            <textarea className="textarea" aria-label="Expected result" rows={2} value={draft.expected} onChange={(e) => setDraft({ ...draft, expected: e.target.value })} placeholder="Expected result" />
+            <textarea className="textarea" aria-label="Actual result" rows={2} value={draft.actual} onChange={(e) => setDraft({ ...draft, actual: e.target.value })} placeholder="Actual result" />
+            <div className="row"><input className="input grow" aria-label="Environment" value={draft.environment} onChange={(e) => setDraft({ ...draft, environment: e.target.value })} placeholder="Environment" /><input className="input grow" aria-label="URL" value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} placeholder="URL" /></div>
+            <div className="row"><Button needs="tester" variant="primary" disabled={!draft.title.trim()} onClick={save}>Save</Button><Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button></div>
+          </div>
+        ) : (
+          <div className="col" style={{ gap: 10 }}>
+            <div className="row"><h2 style={{ margin: 0, fontSize: "var(--fs-lg)", overflowWrap: "anywhere" }}>{b.title}</h2><span className="spacer" /><Button needs="tester" size="sm" onClick={startEdit}><Pencil size={12} /> Edit</Button></div>
+            {b.editedAt && <div className="faint" style={{ fontSize: "var(--fs-sm)" }}>You edited this {timeAgo(b.editedAt)}. A later import will not overwrite it without asking.</div>}
+            {field("Description", b.description)}
+            {b.steps.length > 0 && <div className="field"><div className="section-label">Steps</div><ol style={{ margin: 0, paddingLeft: 20 }}>{b.steps.map((s, i) => <li key={i} style={{ overflowWrap: "anywhere" }}>{s}</li>)}</ol></div>}
+            {field("Expected result", b.expected)}
+            {field("Actual result", b.actual)}
+            {field("Environment", b.environment)}
+            {b.url && <div className="field"><div className="section-label">URL</div><span className="mono" style={{ overflowWrap: "anywhere" }}>{/^https?:\/\//i.test(b.url) ? <a href={b.url} target="_blank" rel="noreferrer noopener">{b.url}</a> : b.url}</span></div>}
           </div>
         )}
 
@@ -445,29 +466,6 @@ function DetailModal({ id, pid, onClose, onOpen }: { id: number; pid: string; on
             );
           })()}
         </div>
-
-        {editing ? (
-          <div className="col" style={{ gap: 8 }}>
-            <input className="input" aria-label="Title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-            <textarea className="textarea" aria-label="Description" rows={4} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder="Description" />
-            <textarea className="textarea" aria-label="Steps, one per line" rows={4} value={draft.steps} onChange={(e) => setDraft({ ...draft, steps: e.target.value })} placeholder="Steps, one per line" />
-            <textarea className="textarea" aria-label="Expected result" rows={2} value={draft.expected} onChange={(e) => setDraft({ ...draft, expected: e.target.value })} placeholder="Expected result" />
-            <textarea className="textarea" aria-label="Actual result" rows={2} value={draft.actual} onChange={(e) => setDraft({ ...draft, actual: e.target.value })} placeholder="Actual result" />
-            <div className="row"><input className="input grow" aria-label="Environment" value={draft.environment} onChange={(e) => setDraft({ ...draft, environment: e.target.value })} placeholder="Environment" /><input className="input grow" aria-label="URL" value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} placeholder="URL" /></div>
-            <div className="row"><Button needs="tester" variant="primary" disabled={!draft.title.trim()} onClick={save}>Save</Button><Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button></div>
-          </div>
-        ) : (
-          <div className="col" style={{ gap: 10 }}>
-            <div className="row"><h2 style={{ margin: 0, fontSize: "var(--fs-lg)", overflowWrap: "anywhere" }}>{b.title}</h2><span className="spacer" /><Button needs="tester" size="sm" onClick={startEdit}><Pencil size={12} /> Edit</Button></div>
-            {b.editedAt && <div className="faint" style={{ fontSize: "var(--fs-sm)" }}>You edited this {timeAgo(b.editedAt)}. A later import will not overwrite it without asking.</div>}
-            {field("Description", b.description)}
-            {b.steps.length > 0 && <div className="field"><div className="section-label">Steps</div><ol style={{ margin: 0, paddingLeft: 20 }}>{b.steps.map((s, i) => <li key={i} style={{ overflowWrap: "anywhere" }}>{s}</li>)}</ol></div>}
-            {field("Expected result", b.expected)}
-            {field("Actual result", b.actual)}
-            {field("Environment", b.environment)}
-            {b.url && <div className="field"><div className="section-label">URL</div><span className="mono" style={{ overflowWrap: "anywhere" }}>{/^https?:\/\//i.test(b.url) ? <a href={b.url} target="_blank" rel="noreferrer noopener">{b.url}</a> : b.url}</span></div>}
-          </div>
-        )}
 
         <div className="field">
           <div className="section-label">Linked to {unresolved.length > 0 && <Button needs="tester" variant="ghost" size="sm" onClick={() => post("relink", undefined, "Checked again")}>Check again</Button>}</div>
@@ -552,6 +550,7 @@ function DetailModal({ id, pid, onClose, onOpen }: { id: number; pid: string; on
         </div>
         )}
       </div>
+      </DetailBody>
       {deleting && (
         <ConfirmModal
           title="Delete this report?"
@@ -562,7 +561,7 @@ function DetailModal({ id, pid, onClose, onOpen }: { id: number; pid: string; on
           <p style={{ margin: 0 }}>This removes the report and its evidence files from Testbench.{guarded ? " It is accepted or linked to an external issue; that issue is not touched." : ""} If the agent sends the same package again, it will come back as a new proposal.</p>
         </ConfirmModal>
       )}
-    </Modal>
+    </DetailPane>
   );
 }
 

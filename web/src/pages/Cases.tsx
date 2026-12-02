@@ -12,6 +12,7 @@ import { caseCounts, filterCases, openedFromProposal, type CaseTab } from "../ca
 import { automationOf } from "../automation";
 import { casesInFolder, folderScope } from "../folders";
 import { CaseEditor } from "./CaseEditor";
+import { DetailPane } from "../components/DetailPane";
 import { NewRunModal } from "./Runs";
 import { FolderToSuiteModal, TemplateModal } from "./Templates";
 
@@ -439,12 +440,9 @@ export function CasesPage() {
 
       {/* Editor */}
       {selectedId != null && (
-        <>
-          <div className="detail-backdrop" onClick={() => select(null)} />
-          <div className="detail-pane">
+        <DetailPane label="Test case" onClose={() => select(null)}>
           <CaseEditor key={selectedId} caseId={selectedId} suites={suites} onClose={() => select(null)} onDeleted={() => select(null)} onDuplicated={(id) => select(id)} />
-        </div>
-        </>
+        </DetailPane>
       )}
 
       {newCase && (
