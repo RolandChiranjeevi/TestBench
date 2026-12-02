@@ -186,6 +186,21 @@ describe("what an agent may read about earlier posts", () => {
     assert.equal(known.observations.length, 0, "the other project's observation is not listed");
   });
 
+  it("lists the project's own requirements (not deprecated, with how many cases each has) and the titles of rejected proposals, and nothing of another project", () => {
+    const p = makeProject("DRQ1", "Dedupe reqs 1"), q = makeProject("DRQ2", "Dedupe reqs 2");
+    const a = asAgent(p.id, "agent-a");
+    const req = (projectId: number, number: number, title: string, status: string) => db.prepare("INSERT INTO requirements (project_id, number, title, status) VALUES (?, ?, ?, ?)").run(projectId, number, title, status).lastInsertRowid;
+    const r1 = req(p.id, 1, "A visitor can log in", "approved");
+    req(p.id, 2, "Old rule", "deprecated");
+    req(q.id, 1, "Another project's requirement", "approved");
+    const c = db.prepare("INSERT INTO cases (project_id, number, title) VALUES (?, 1, 'Log in')").run(p.id).lastInsertRowid;
+    db.prepare("INSERT INTO requirement_cases (requirement_id, case_id) VALUES (?, ?)").run(r1, c);
+    db.prepare("INSERT INTO requirement_proposals (project_id, title, status, reject_reason, decided_by, decided_at) VALUES (?, 'Rejected idea', 'rejected', 'no', 'a person', datetime('now'))").run(p.id);
+    const known = knownPosts(p.id, a.take(), a.token);
+    assert.deepEqual(known.requirements.map((r) => [r.ref, r.title, r.cases]), [["REQ-1", "A visitor can log in", 1]]);
+    assert.deepEqual(known.rejected_requirements, [{ title: "Rejected idea" }]);
+  });
+
   it("is refused for a request this token did not take, a finished one, and a request of another project", () => {
     const p = makeProject("DD12", "Dedupe 12"), q = makeProject("DD13", "Dedupe 13");
     const a = asAgent(p.id, "agent-a"), other = asAgent(p.id, "agent-b");

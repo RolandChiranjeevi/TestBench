@@ -290,6 +290,18 @@ class KnownAndKeysInFindings(unittest.TestCase):
             status, out, _ = run_main(["known", "12"], send=answer(200, {"test_cases": [], "bug_reports": [], "observations": []}))
         self.assertIn("nothing earlier is known", out)
 
+    def test_known_prints_the_requirements_and_rejected_proposals_cleaned_and_they_count_as_something_known(self):
+        body = {"test_cases": [], "bug_reports": [], "observations": [],
+                "requirements": [{"ref": "REQ-3", "title": "A visitor can log in\x1b[31m now", "kind": "functional", "cases": 0}],
+                "rejected_requirements": [{"title": "Rejected\x07 idea"}]}
+        with agent_folder():
+            status, out, _ = run_main(["known", "12"], send=answer(200, body))
+        self.assertEqual(status, 0)
+        lines = [json.loads(x) for x in out.splitlines() if x.startswith("{")]
+        self.assertEqual([(x["kind"], x.get("ref"), x.get("test_cases")) for x in lines], [("requirement", "REQ-3", 0), ("rejected_requirement", None, None)])
+        self.assertTrue(printable_only(out), out)
+        self.assertNotIn("nothing earlier is known", out)
+
     def test_known_needs_a_request_number_and_is_a_get(self):
         with agent_folder():
             self.assertEqual(run_main(["known"], send=answer(200, self.KNOWN))[0], 1)
