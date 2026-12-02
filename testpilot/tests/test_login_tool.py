@@ -111,5 +111,17 @@ class LoginTool(unittest.TestCase):
         self.assertEqual(self.seen, [])
 
 
+
+class BrowserScript(unittest.TestCase):
+    """Live run 8: a login made in Playwright's headless shell was not seen by the agent's visible Chrome. The script must open the profile with the full browser, every time."""
+
+    def test_every_launch_uses_the_full_browser_not_the_headless_shell(self):
+        text = (ROOT / "testpilot" / "tools" / "login_browser.mjs").read_text()
+        self.assertIn('const BROWSER = { headless: true, channel: "chromium" };', text)
+        launches = text.count("launchPersistentContext(")
+        self.assertEqual(launches, 2)
+        self.assertEqual(text.count("launchPersistentContext(profile, BROWSER)"), launches)
+
+
 if __name__ == "__main__":
     unittest.main()
