@@ -1,11 +1,11 @@
 import { Fragment } from "react";
 import { NavLink } from "react-router-dom";
-import { BookOpenCheck, Bot, Bug, ClipboardCheck, ClipboardList, Download, FileBarChart, Gauge, LayoutDashboard, ListChecks, Play, Settings, type LucideIcon } from "lucide-react";
+import { BookOpenCheck, Bot, Bug, ClipboardCheck, ClipboardList, Download, FileBarChart, Gauge, Inbox, LayoutDashboard, ListChecks, Play, Settings, type LucideIcon } from "lucide-react";
 import { NAV_GROUPS, NAV_SHORTCUTS, type NavIcon } from "../shortcuts";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, "test-plan": ClipboardList, requirements: BookOpenCheck, proposals: ClipboardCheck, cases: ListChecks, automated: Bot,
-  observations: Gauge, bugs: Bug, runs: Play, reports: FileBarChart, settings: Settings, import: Download,
+  observations: Gauge, bugs: Bug, runs: Play, requests: Inbox, reports: FileBarChart, settings: Settings, import: Download,
 };
 
 /** A number shown beside a page, and what it counts ("waiting for review", "active"), which is what a screen reader says. */
@@ -31,7 +31,7 @@ export function SidebarNav({ pid, counts }: { pid: number | string; counts: NavC
     <nav className="sidebar-nav" aria-label="Pages">
       {NAV_GROUPS.map((g) => (
         <Fragment key={g.id}>
-          <div className="sidebar-section">{g.label}</div>
+          {g.label && <div className="sidebar-section">{g.label}</div>}
           {NAV_SHORTCUTS.filter((s) => s.group === g.id).map((s) => (
             <NavItem key={s.to} pid={pid} to={s.to} label={s.label} shortcut={s.key} icon={s.icon} count={counts[s.to]} />
           ))}

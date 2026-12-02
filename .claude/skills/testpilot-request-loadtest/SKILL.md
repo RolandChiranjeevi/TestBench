@@ -6,7 +6,7 @@ user-invocable: false
 
 # TestPilot: request load test
 
-A person who is an admin of the project asked for a load test in TestBench (Automated tests, Requests). This skill does it, with **one** confirmation, and hands in a result that a person
+A person who is an admin of the project asked for a load test in TestBench (Requests). This skill does it, with **one** confirmation, and hands in a result that a person
 reads as a report in TestBench.
 
 Input: the number of a loadtest request that `/testpilot-requests` has **taken** (claimed).
@@ -111,7 +111,7 @@ Load test done: verdict fail (stopped: error rate), 1770 requests, 100 % errors,
 NOTE_END
 ```
 
-Then tell the user the verdict and the reason as the tool printed them, and where to read the report: on the request in **Automated tests, Requests**, under **View the load test report**. Say plainly what
+Then tell the user the verdict and the reason as the tool printed them, and where to read the report: on the request in **Requests**, under **View the load test report**. Say plainly what
 this did **not** do: only GET requests, at most the load that was confirmed, against one local address; no login, no writes, no browser; TestBench checked that the result stayed within what was asked,
 not the measurements, which are what this tool measured on this computer.
 

@@ -435,20 +435,23 @@ and applying a newer version of the proposal later updates the text of that case
 
 ## Navigation
 
-The sidebar follows the work: plan and run tests first, then what comes back and needs review, then the automation feed, then reports, then Settings. The number
-beside each page is its keyboard shortcut.
+The sidebar follows the work: the Dashboard, then planning, testing, what was found, what the test agent does, and last the reports and Settings. The key beside
+each page is its keyboard shortcut.
 
-| # | Page | Group |
+| Key | Page | Group |
 | --- | --- | --- |
-| 1 | Dashboard | Workspace |
-| 2 | Requirements | Workspace |
-| 3 | Test cases | Workspace |
-| 4 | Runs | Workspace |
-| 5 | Bug reports | Workspace (what comes back) |
-| 6 | Agent proposals | Workspace (what comes back) |
-| 7 | Automated tests | Workspace (automation) |
-| 9 | Sprint reports | Reporting |
-| 0 | Settings | Manage |
+| 0 | Dashboard | |
+| 1 | Requirements | Plan |
+| 2 | Test plan | Plan |
+| 3 | Test cases | Test |
+| 4 | Automated tests | Test |
+| 5 | Runs | Test |
+| 6 | Bug reports | Findings |
+| 7 | Observations | Findings |
+| 8 | Requests | Agent |
+| 9 | Agent proposals | Agent |
+| e | Sprint reports | More |
+| s | Settings | More |
 
 Settings has six sections: **Agent access** (make and revoke the agent tokens of the project; a new token is shown once), **Project** (name, key and id, rename, delete), **Import** (every import of the project: an audit package, requirements from a JSON file, and automated results from a file or from GitHub; testers and up), **Data** (backup and restore), **Keyboard shortcuts** and **Account** (sign out). The id is what an agent's configuration calls `projectId` and what the API addresses contain; the key is what case IDs use.
 

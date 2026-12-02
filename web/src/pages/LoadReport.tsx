@@ -41,7 +41,7 @@ export function LoadReportPage() {
   const { pid, requestId } = useParams();
   const toast = useToast();
   const { data, error, isLoading } = useQuery({ queryKey: ["load-result", requestId], queryFn: () => api.get<LoadReportData>(`/api/agent-requests/${requestId}/load-result`) });
-  const back = `/p/${pid}/automated?view=requests`;
+  const back = `/p/${pid}/requests`;
   if (isLoading) return <div className="content"><div className="muted" style={{ padding: 20 }}>Loading the report…</div></div>;
   if (error || !data) {
     return (

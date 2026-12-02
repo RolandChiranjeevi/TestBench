@@ -4,7 +4,7 @@ How a TestPilot audit reaches TestBench, and what to know before you run it.
 
 ## 1. Overview
 
-Work for the agent comes from TestBench as **requests** (Automated tests, Requests). You start it with `/testpilot-requests`; it takes the request you choose and hands it to one skill:
+Work for the agent comes from TestBench as **requests** (Requests). You start it with `/testpilot-requests`; it takes the request you choose and hands it to one skill:
 
 | Request | Skill | What it does |
 |---|---|---|

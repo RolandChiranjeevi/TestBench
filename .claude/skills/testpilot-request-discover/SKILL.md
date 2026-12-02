@@ -6,7 +6,7 @@ user-invocable: false
 
 # TestPilot: request discover
 
-A person asked for a discover in TestBench (Automated tests, Requests). This skill is the one place that does it. It says which mode to work in; the mode file says every step; and each check the person
+A person asked for a discover in TestBench (Requests). This skill is the one place that does it. It says which mode to work in; the mode file says every step; and each check the person
 chose in TestBench is a file of its own, which the mode file tells you when to follow.
 
 Input: the number of a discover request that `/testpilot-requests` has taken (claimed), and the mode it handed over.

@@ -5,7 +5,7 @@ description: Fetch the requests people have made of the TestPilot agent in TestB
 
 # TestPilot: requests
 
-People can ask the agent for something in TestBench (Automated tests, Requests). This command reads those requests, lets the user choose one, and works on it in the
+People can ask the agent for something in TestBench (Requests). This command reads those requests, lets the user choose one, and works on it in the
 user's own environment, under every existing rule and stop. TestBench starts nothing: the agent starts here, because the user asked it to.
 
 Input:
