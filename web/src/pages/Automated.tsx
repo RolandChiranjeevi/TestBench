@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Link2, Search, Sparkles } from "lucide-react";
 import { api, formatDuration, timeAgo, type AutomatedTest, type CaseSummary, type Project } from "../api";
 import { Empty, FrameworkBadge, StatusIcon, useToast, ListSkeleton } from "../components/ui";
 import { InsightsPage, ViewTabs } from "./Insights";
-import { RequestsPage } from "./AgentRequests";
 import { SpecsPage } from "./Specs";
 import { Button } from "../components/Button";
 import { useCan } from "../components/Access";
@@ -61,7 +60,7 @@ export function AutomatedPage() {
   const linkedPct = tests?.length ? Math.round(((tests.length - (tests ?? []).filter((t) => !t.case_id).length) / tests.length) * 100) : 0;
 
   if (params.get("view") === "insights") return <InsightsPage />;
-  if (params.get("view") === "requests") return <RequestsPage />;
+  if (params.get("view") === "requests") return <Navigate to={`/p/${pid}/requests`} replace />; // the old address of the Requests page, which has its own place since Dec 2
   if (params.get("view") === "specs") return <SpecsPage />;
 
   return (

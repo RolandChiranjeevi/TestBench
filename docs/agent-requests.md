@@ -242,7 +242,7 @@ it needs a result for every test case.
 
 ## A load test (`loadtest`)
 
-A person who is an **admin** of the project asks an agent for a small, bounded load test (**Request load test** on the Requests tab). It is its own kind of request, because it puts load on a system and has its own choices. Like every request it is a wish, not an approval: the agent shows the choices in its own confirmation and asks before it sends any load.
+A person who is an **admin** of the project asks an agent for a small, bounded load test (**Request load test** on the Requests page). It is its own kind of request, because it puts load on a system and has its own choices. Like every request it is a wish, not an approval: the agent shows the choices in its own confirmation and asks before it sends any load.
 
 **The agent side:** `/testpilot-requests` hands a load test to `testpilot-request-loadtest`, which asks **one** confirmation (it also asks whether the system is production or shared, and stops on a yes), runs the fixed tool `testpilot/tools/loadtest.py` and hands the result in with `load-result`. The tool is the only thing that sends load, and its limits are in its code: 50 users, 120 seconds, 10 paths and 200000 requests, GET only, no login, no redirect followed, 10 seconds for one request, no retry, a local or private address only. It stops by itself when the share of failed requests, or p95, passes the limit (judged on the last 10 seconds, once at least 20 requests are in them). The verdict is worked out by fixed rules from numbers (fail: stopped or over the error limit; warning: over half of it, over 80 % of the p95 limit or any 5xx; otherwise pass), and nothing a page says is put in the result. There is no MCP path for a load test: use the skill.
 
@@ -349,7 +349,7 @@ The table is tested against the code (`testpilot/tests/test_request_call_output.
 
 | Role | Requests |
 | --- | --- |
-| **Viewer** | Sees the Requests tab, the list and each request's state. Cannot ask or cancel. |
+| **Viewer** | Sees the Requests page, the list and each request's state. Cannot ask or cancel. |
 | **Tester** and above | Asks for a discover or a re-run, and cancels a request that is Waiting or Taken. |
 | **Admin** | Also asks for a load test, and makes and revokes request tokens. Both are written to the audit log (`token.created`, `token.revoked`: who, the project, and the token's name and prefix, never the token or its hash), and the token keeps who made it. |
 | **Owner** | Also switches agent results on or off (off by default). |

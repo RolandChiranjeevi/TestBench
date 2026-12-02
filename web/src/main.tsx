@@ -22,6 +22,8 @@ import { ManualTestsPage } from "./pages/ManualTests";
 import { TestPlanPage } from "./pages/TestPlan";
 import { ObservationsPage } from "./pages/Observations";
 import { useObservationSummary } from "./observations";
+import { openRequests, useAgentRequests } from "./useAgentRequests";
+import { RequestsPage } from "./pages/AgentRequests";
 import "./styles.css";
 import { Button, buttonClass } from "./components/Button";
 import { AccountPage } from "./pages/Account";
@@ -219,6 +221,7 @@ function ProjectLayout() {
 
   // Active observations (load tests, security reviews that are still being looked at: observed, needs review, confirmed). Archived, resolved and converted are not counted.
   const { data: obsSummary } = useObservationSummary(pid);
+  const { data: agentRequests } = useAgentRequests();
 
   if (isLoading || authLoading) return null;
   if (!project) return <Navigate to="/" replace />;
@@ -229,6 +232,7 @@ function ProjectLayout() {
     requirements: { n: proposedReqs?.counts.proposed ?? 0, meaning: "proposals waiting for review" },
     observations: { n: obsSummary?.active ?? 0, meaning: "active" },
     bugs: { n: proposedBugs?.counts.proposed ?? 0, meaning: "waiting for review" },
+    requests: { n: openRequests(agentRequests), meaning: "open" },
   };
 
   return (
@@ -352,6 +356,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="runs/:runId" element={<RunDetailPage />} />
               <Route path="requests/:requestId/load" element={<LoadReportPage />} />
               <Route path="automated" element={<AutomatedPage />} />
+              <Route path="requests" element={<RequestsPage />} />
               <Route path="import" element={<Navigate to="../settings/import" replace />} />
               <Route path="bugs" element={<BugReportsPage />} />
               <Route path="manual-tests" element={<ManualTestsPage />} />

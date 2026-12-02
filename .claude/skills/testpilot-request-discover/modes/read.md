@@ -1,6 +1,6 @@
 # TestPilot: request discover, read mode
 
-A person asked for a discover in TestBench (Automated tests, Requests). This skill does it: it explores the target **read-only**, and hands in what it finds as **proposals**: a test plan,
+A person asked for a discover in TestBench (Requests). This skill does it: it explores the target **read-only**, and hands in what it finds as **proposals**: a test plan,
 draft test cases, observations and bug reports. It asks the user **one** confirmation, and nothing more until the work is done.
 
 Input: the number of a discover request that `/testpilot-requests` has **taken** (claimed).

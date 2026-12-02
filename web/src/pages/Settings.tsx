@@ -408,7 +408,7 @@ Content-Type: application/json
 }
 
 /**
- * Lets a test agent work through the requests people make of it (Automated tests, Requests): fetch the waiting ones, take one, say it is done. A request token opens
+ * Lets a test agent work through the requests people make of it (Requests): fetch the waiting ones, take one, say it is done. A request token opens
  * those three routes of this project and nothing else: it cannot make or cancel a request, read requirements, or decide anything. Like the other tokens it is shown once
  * and only its hash is kept.
  */
@@ -454,7 +454,7 @@ function RequestAccess({ pid }: { pid: number }) {
     <>
       <Card icon={<KeyRound size={15} />} title="Requests to a test agent">
         <div className="muted">
-          People can ask a test agent to look at a web address, or to run the failed tests of a run again (Automated tests, Requests). <strong>Testbench starts nothing.</strong> An agent with a
+          People can ask a test agent to look at a web address, or to run the failed tests of a run again (Requests). <strong>Testbench starts nothing.</strong> An agent with a
           request token fetches the waiting requests, takes one and says when it is done. The token cannot make or cancel a request, read requirements, or decide anything.
         </div>
         <div className="muted">

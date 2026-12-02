@@ -14,7 +14,6 @@ import { Button } from "../components/Button";
 import { EditScope, useCan } from "../components/Access";
 import { Empty, Modal, useToast } from "../components/ui";
 import { useAgentRequests } from "../useAgentRequests";
-import { ViewTabs } from "./Insights";
 
 // What people ask a test agent to do. Testbench starts nothing: a request waits until an agent with a request token takes it, in the person's own environment, and
 // the agent keeps its own stops (it asks before it tests, and a production target needs two confirmations). What it finds comes in through the import as proposals.
@@ -39,7 +38,7 @@ export function RequestButtons() {
   );
 }
 
-/** The Requests tab of Automated tests. */
+/** The Requests page: what people have asked a test agent to do (its own page in the sidebar since Dec 2; it was a tab of Automated tests). */
 export function RequestsPage() {
   const { pid } = useParams();
   const qc = useQueryClient();
@@ -61,8 +60,7 @@ export function RequestsPage() {
   return (
     <>
       <div className="topbar">
-        <h1>Automated tests</h1>
-        <ViewTabs view="requests" />
+        <h1>Requests</h1>
         <span className="spacer" />
         <RequestButtons />
       </div>

@@ -20,14 +20,14 @@ describe("the sidebar", () => {
     assert.deepEqual([...html.matchAll(/class="nav-label">([^<]+)</g)].map((m) => m[1]), NAV_SHORTCUTS.map((s) => s.label));
   });
 
-  it("has the three sections in order, as a navigation landmark named Pages", () => {
+  it("has the section headings in order, none for a section without a name, as a navigation landmark named Pages", () => {
     const html = render("/p/7/dashboard");
-    assert.deepEqual([...html.matchAll(/class="sidebar-section">([^<]+)</g)].map((m) => m[1]), NAV_GROUPS.map((g) => g.label));
+    assert.deepEqual([...html.matchAll(/class="sidebar-section">([^<]*)</g)].map((m) => m[1]), NAV_GROUPS.map((g) => g.label).filter(Boolean));
     assert.match(html, /<nav class="sidebar-nav" aria-label="Pages">/);
   });
 
   it("marks the page you are on, and only that one, also on a sub-page", () => {
-    for (const [path, page] of [["/p/7/runs", "runs"], ["/p/7/settings/data", "settings"], ["/p/7/test-plan", "test-plan"]] as const) {
+    for (const [path, page] of [["/p/7/runs", "runs"], ["/p/7/settings/data", "settings"], ["/p/7/test-plan", "test-plan"], ["/p/7/requests", "requests"], ["/p/7/requests/12/load", "requests"]] as const) {
       const current = anchors(render(path)).filter((a) => a.includes('aria-current="page"'));
       assert.equal(current.length, 1, path);
       assert.ok(current[0].includes(`href="/p/7/${page}"`), `${path}: ${current[0]}`);

@@ -1024,12 +1024,12 @@ for (const who of Object.keys(TABS)) {
 
   // Requests to a test agent: everyone who can see the project sees the list; a tester asks and withdraws; a viewer cannot. Testbench starts nothing.
   const asked = (await call("POST", `/api/projects/${A}/agent-requests`, { kind: "discover", targetUrl: "https://staging.example.com", note: "roles check" }, owner)).json;
-  const vq = await open("viewer", `/p/${A}/automated?view=requests`);
-  check("requests: a viewer sees the Requests tab and the request, and Request discover and Cancel are off", await eventually(async () =>
-    (await vq.page.getByRole("tab", { name: /^Requests/ }).count()) === 1 && (await vq.page.locator(`[data-request="${asked.id}"]`).count()) === 1 &&
+  const vq = await open("viewer", `/p/${A}/requests`);
+  check("requests: a viewer sees the Requests page (its own place in the sidebar) and the request, and Request discover and Cancel are off", await eventually(async () =>
+    (await vq.page.locator('nav[aria-label="Pages"] a[aria-current="page"]', { hasText: "Requests" }).count()) === 1 && (await vq.page.locator(`[data-request="${asked.id}"]`).count()) === 1 &&
     (await vq.page.getByRole("button", { name: "Request discover" }).first().isDisabled()) && (await vq.page.getByRole("button", { name: `Cancel request ${asked.id}` }).isDisabled())));
   await vq.close();
-  const tq = await open("tester", `/p/${A}/automated?view=requests`);
+  const tq = await open("tester", `/p/${A}/requests`);
   check("requests: a tester can ask for a discover and withdraw a request", await eventually(async () =>
     !(await tq.page.getByRole("button", { name: "Request discover" }).first().isDisabled()) && !(await tq.page.getByRole("button", { name: `Cancel request ${asked.id}` }).isDisabled())));
   await tq.page.getByRole("button", { name: `Cancel request ${asked.id}` }).click();
@@ -1039,7 +1039,7 @@ for (const who of Object.keys(TABS)) {
   // The Request discover dialog (UI round 2026-12-01): the name first, required and in focus; the address, production, what the agent may do and how much work are open; the rest
   // is behind "More choices", and the git choice shows only with spec files (git is only for them). A tester can pick reading and a local branch; acting on the address and a
   // pull request are off for them (an admin can), and saying the address is production takes acting on it away. Once the request is made, how to start the agent is on screen.
-  const dq = await open("tester", `/p/${A}/automated?view=requests`);
+  const dq = await open("tester", `/p/${A}/requests`);
   await dq.page.getByRole("button", { name: "Request discover" }).first().click();
   const focusedId = (p) => p.evaluate(() => document.activeElement?.id ?? "");
   check("request dialog: the name is the first field and has the focus", await eventually(async () => (await focusedId(dq.page)) === "rq-name" &&
@@ -1074,7 +1074,7 @@ for (const who of Object.keys(TABS)) {
   check("request names: a request without a name shows its number and no name", await eventually(async () =>
     (await dq.page.locator(`[data-request="${asked.id}"] [data-request-number]`).innerText()) === `#${asked.id}` && (await dq.page.locator(`[data-request="${asked.id}"] [data-request-name]`).count()) === 0));
   await dq.close();
-  const da = await open("admin", `/p/${A}/automated?view=requests`);
+  const da = await open("admin", `/p/${A}/requests`);
   await da.page.getByRole("button", { name: "Request discover" }).first().click();
   await da.page.getByRole("button", { name: /^More choices/ }).click();
   await da.page.getByRole("checkbox", { name: "Spec files" }).check();
@@ -1099,12 +1099,12 @@ for (const who of Object.keys(TABS)) {
 
   // One request runs at a time, and with several waiting a person says which goes first. One request waits now (the one the tester made in the dialog); make a second.
   const second = (await call("POST", `/api/projects/${A}/agent-requests`, { kind: "discover", targetUrl: "https://second.example.com", note: "queue check" }, owner)).json;
-  const vw = await open("viewer", `/p/${A}/automated?view=requests`);
+  const vw = await open("viewer", `/p/${A}/requests`);
   check("request queue: a viewer sees who is next in line, and Run next is off for them", await eventually(async () =>
     (await vw.page.locator('[data-queue="1"] .chip', { hasText: "Next in line" }).count()) === 1 && (await vw.page.locator(`[data-request="${second.id}"]`).getAttribute("data-queue")) === "2" &&
     (await vw.page.getByRole("button", { name: `Run request ${second.id} next` }).isDisabled())));
   await vw.close();
-  const tw = await open("tester", `/p/${A}/automated?view=requests`);
+  const tw = await open("tester", `/p/${A}/requests`);
   check("request queue: the request that is next has no Run next, the one behind it has", await eventually(async () =>
     (await tw.page.locator('[data-queue="1"]').getByRole("button", { name: /^Run request \d+ next$/ }).count()) === 0 && !(await tw.page.getByRole("button", { name: `Run request ${second.id} next` }).isDisabled())));
   await tw.page.getByRole("button", { name: `Run request ${second.id} next` }).click();
@@ -1127,7 +1127,7 @@ for (const who of Object.keys(TABS)) {
   const dc = await agentCall(`/api/agent/projects/${A}/requests/${dr.id}/findings`, { kind: "test_case", title: "Delivery check: sign in with a good password", planItem: dp.sourceId });
   await agentCall(`/api/agent/projects/${A}/requests/${dr.id}/findings`, { kind: "observation", title: "Delivery check: slow paint", severity: "low" });
   await agentCall(`/api/agent/projects/${A}/requests/${dr.id}/complete`, {}); // one request runs at a time in a project: nothing is left taken
-  const dv = await open("viewer", `/p/${A}/automated?view=requests`);
+  const dv = await open("viewer", `/p/${A}/requests`);
   check("delivery: the card of a discover says what it made", await eventually(async () =>
     ((await dv.page.locator(`[data-delivered="${dr.id}"]`).innerText()).replace(/\s+/g, " ")).includes("Delivered: 1 plan item · 1 test case · 1 observation")));
   await dv.close();

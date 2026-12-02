@@ -1,6 +1,6 @@
 # TestPilot: request discover, reading and writing
 
-A person asked, in TestBench (Automated tests, Requests), for a discover that may **act on the target**. This skill explores the address by clicking and filling in forms with made-up data, and
+A person asked, in TestBench (Requests), for a discover that may **act on the target**. This skill explores the address by clicking and filling in forms with made-up data, and
 hands in what it finds as **proposals**: a test plan, draft test cases, observations and bug reports. It asks the user **one** confirmation, and nothing more until the work is done.
 
 It is the writing version of `modes/read.md`, which never clicks. This one is used only when **both** the request and the project profile say `full`, and never on a
