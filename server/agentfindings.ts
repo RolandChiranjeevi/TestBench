@@ -5,6 +5,8 @@ import { audit } from "./accounts.ts";
 import { addGapByAgent, addPlanItemByAgent, agentPlanCounts, planItemRowId } from "./auditplan.ts";
 import { MANUAL_CATEGORIES, PLAN_READINESS } from "./importers/auditpackage.ts";
 import { PRIORITIES } from "./shapes.ts";
+import { insertProposal } from "./reqproposals.ts";
+import { REQUIREMENT_KINDS } from "./requirements.ts";
 import { KEY_RX, lookUp } from "./agentdedupe.ts";
 
 /**
@@ -30,7 +32,7 @@ import { KEY_RX, lookUp } from "./agentdedupe.ts";
 export const FINDING_LIMITS = { perRequest: 1000, perMinute: 300, bodyBytes: 256 * 1024 };
 /** The plan of one request: at most this many plan items and coverage gaps, counted apart from the findings. */
 export const PLAN_LIMITS = { planItems: 300, coverageGaps: 150 };
-export const FINDING_KINDS = ["test_case", "bug_report", "observation", "manual_test_suggestion", "plan_item", "coverage_gap"] as const;
+export const FINDING_KINDS = ["test_case", "bug_report", "observation", "manual_test_suggestion", "plan_item", "coverage_gap", "requirement"] as const;
 
 const text = (max: number) => z.string().max(max).default("");
 const title = z.string().trim().min(1).max(300);
@@ -63,6 +65,11 @@ export const findingBody = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("plan_item"), title: z.string().trim().min(1).max(200), type: text(50), risk: text(200), priority: z.enum(PRIORITIES).optional(), readiness: z.enum(PLAN_READINESS).optional(),
     preconditions: text(5000), testData: text(2000), steps, acceptanceCriteria: text(5000), automation: text(200), requirements: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
+  }).strict(),
+  // A requirement the agent suggests from what it saw. It becomes a requirement PROPOSAL (server/reqproposals.ts): nothing is a requirement until a person approves it.
+  z.object({
+    kind: z.literal("requirement"), title, description: text(5000), acceptanceCriteria: text(5000), rationale: text(2000), priority: z.enum(PRIORITIES).default("medium"),
+    type: z.enum(REQUIREMENT_KINDS).default("functional"), key,
   }).strict(),
   // Something the agent did not verify, and why.
   z.object({ kind: z.literal("coverage_gap"), description: z.string().trim().min(1).max(5000), requirements: z.array(z.string().trim().min(1).max(100)).max(50).default([]) }).strict(),
@@ -134,6 +141,22 @@ export function createFinding(projectId: number, requestId: number, token: { id:
         return { kind: f.kind, id: look.same.id, ...(look.same.number === undefined ? {} : { number: look.same.number }), seenAgain: true, findingsOnRequest: n };
       }
       possibleDuplicateOf = look.similarKey?.id;
+    }
+
+    // A requirement is a proposal, kept apart from the requirements. The same thing again (the same key, or the same title as a proposal or a requirement, rejected ones included)
+    // is not made twice: a person who rejected it is not argued with.
+    if (f.kind === "requirement") {
+      const gapKey = f.key ? `agent:${f.key}` : "";
+      const same = (gapKey ? db.prepare("SELECT id FROM requirement_proposals WHERE project_id = ? AND gap_key = ?").get(projectId, gapKey) : undefined)
+        ?? db.prepare("SELECT id FROM requirement_proposals WHERE project_id = ? AND lower(title) = lower(?)").get(projectId, f.title)
+        ?? db.prepare("SELECT id FROM requirements WHERE project_id = ? AND lower(title) = lower(?)").get(projectId, f.title);
+      if (same) {
+        audit({ userId: null, label: `agent: ${token.name}`, ip }, "agent_request.finding_seen_again", { projectId, detail: { request: requestId, finding_kind: f.kind, n, credential_id: token.id } });
+        return { kind: f.kind, seenAgain: true, findingsOnRequest: n };
+      }
+      const id = insertProposal(projectId, { title: f.title, description: f.description, acceptanceCriteria: f.acceptanceCriteria, rationale: f.rationale, kind: f.type, suggestedPriority: f.priority, basis: "other" }, `agent: ${token.name}`, gapKey);
+      audit({ userId: null, label: `agent: ${token.name}`, ip }, "agent_request.finding_created", { projectId, detail: { request: requestId, kind: r.kind, finding_kind: f.kind, id, n, credential_id: token.id } });
+      return { kind: f.kind, id, sourceId, findingsOnRequest: n };
     }
 
     let made: { id: number; number?: number; planItem?: string };

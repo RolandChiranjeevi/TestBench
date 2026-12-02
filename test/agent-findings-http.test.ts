@@ -27,6 +27,7 @@ const person = (path: string, body?: unknown, method = "POST") =>
 const agent = (token: string | undefined, path: string, method = "GET", body?: unknown) =>
   call(path, { method, headers: { ...(token === undefined ? {} : { Authorization: token }), ...(body === undefined ? {} : JSON_H) }, body: body === undefined ? undefined : JSON.stringify(body) });
 const ok = async <T>(res: Response) => { const raw = await res.text(); assert.ok(res.ok, raw); return JSON.parse(raw) as T; };
+const write = (sql: string, ...args: unknown[]) => { const d = new Database(join(DATA, "testbench.db")); try { d.prepare(sql).run(...args); } finally { d.close(); } };
 const rows = <T>(sql: string, ...args: unknown[]) => { const d = new Database(join(DATA, "testbench.db"), { readonly: true }); try { return d.prepare(sql).all(...args) as T[]; } finally { d.close(); } };
 
 const finding = (token: string | undefined, projectId: number, rid: number, body: unknown) => agent(token === undefined ? undefined : `Bearer ${token}`, `/api/agent/projects/${projectId}/requests/${rid}/findings`, "POST", body);
@@ -257,6 +258,36 @@ describe("what a finding becomes: a proposal, marked, with no audit", () => {
     const res = await person(`/api/projects/${a}/observations`, { observations: [{ id: "X-1", auditId: "AUD-1", kind: "exploratory", title: "Sneaky", severity: "low" }] });
     assert.equal(res.status, 400);
     assert.equal(rows("SELECT 1 FROM observations WHERE source_id = 'X-1'").length, 0);
+  });
+});
+
+describe("a requirement from the agent is a proposal, never a requirement", () => {
+  it("makes a proposed requirement, drops a repeat (same key, same title as a proposal or a requirement), and a person's rejection is not argued with", async () => {
+    const rid = await taken(a, tokenA);
+    const first = await ok<{ kind: string; id: number }>(await finding(tokenA, a, rid, { kind: "requirement", title: "A customer can remove an item from the cart", description: "Removing updates the badge", acceptanceCriteria: "The badge goes down by one", rationale: "Seen on /cart.html", priority: "high", type: "functional", key: "cart:remove" }));
+    const p = rows<{ status: string; proposed_by: string; basis: string; kind: string; suggested_priority: string; gap_key: string }>("SELECT status, proposed_by, basis, kind, suggested_priority, gap_key FROM requirement_proposals WHERE id = ?", first.id)[0];
+    assert.deepEqual([p.status, p.proposed_by, p.basis, p.kind, p.suggested_priority, p.gap_key], ["proposed", "agent: claude-a", "other", "functional", "high", "agent:cart:remove"]);
+    assert.equal(rows("SELECT 1 FROM requirements WHERE project_id = ? AND title = ?", a, "A customer can remove an item from the cart").length, 0, "a proposal is not a requirement");
+
+    const sameKey = await ok<{ seenAgain?: boolean }>(await finding(tokenA, a, rid, { kind: "requirement", title: "Something worded differently", key: "cart:remove" }));
+    const sameTitle = await ok<{ seenAgain?: boolean }>(await finding(tokenA, a, rid, { kind: "requirement", title: "a customer can REMOVE an item from the cart" }));
+    assert.deepEqual([sameKey.seenAgain, sameTitle.seenAgain], [true, true]);
+    assert.equal(rows("SELECT 1 FROM requirement_proposals WHERE project_id = ? AND proposed_by = 'agent: claude-a'", a).length, 1);
+
+    write("INSERT INTO requirements (project_id, number, title, status) VALUES (?, (SELECT COALESCE(MAX(number), 0) + 1 FROM requirements WHERE project_id = ?), ?, 'approved')", a, a, "A visitor can log in");
+    const hasIt = await ok<{ seenAgain?: boolean }>(await finding(tokenA, a, rid, { kind: "requirement", title: "A visitor can log in" }));
+    assert.equal(hasIt.seenAgain, true);
+
+    write("UPDATE requirement_proposals SET status = 'rejected', reject_reason = 'no', decided_by = 'a person', decided_at = datetime('now') WHERE id = ?", first.id);
+    assert.equal((await ok<{ seenAgain?: boolean }>(await finding(tokenA, a, rid, { kind: "requirement", title: "A customer can remove an item from the cart" }))).seenAgain, true, "rejected: not proposed again");
+  });
+
+  it("refuses a field that does not belong (400) and an unknown requirement type, and makes nothing", async () => {
+    const rid = await taken(a, tokenA);
+    const before = rows("SELECT 1 FROM requirement_proposals WHERE project_id = ?", a).length;
+    assert.equal((await finding(tokenA, a, rid, { kind: "requirement", title: "X", status: "approved" })).status, 400);
+    assert.equal((await finding(tokenA, a, rid, { kind: "requirement", title: "X", type: "nonsense" })).status, 400);
+    assert.equal(rows("SELECT 1 FROM requirement_proposals WHERE project_id = ?", a).length, before);
   });
 });
 

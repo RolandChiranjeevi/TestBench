@@ -210,6 +210,7 @@ function RequirementsList({ tabStrip }: { tabStrip: ReactNode }) {
             ) : (
               <Empty icon={<BookOpenCheck size={20} />} title="No requirements yet" action={<Button needs="tester" variant="primary" onClick={() => setCreating(true)}><Plus size={14} /> New requirement</Button>}>
                 Write down what the system should do, then link the test cases that prove it. Reports show which requirements are covered and which are failing.
+                <br />Or let the test agent suggest some: a discover in <Link to={`/p/${pid}/requests`}>Requests</Link> proposes requirements from what it sees. They wait for your review and are never requirements until you approve them.
               </Empty>
             )
           ) : (
