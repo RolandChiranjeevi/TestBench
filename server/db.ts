@@ -1365,6 +1365,16 @@ CREATE TABLE IF NOT EXISTS project_destinations (
   token_hint TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );`);
+  // A project's test account for the discover login script (server/testaccounts.ts). One per project. The password is stored sealed (see secrets.ts) and never returned.
+  d.exec(`
+CREATE TABLE IF NOT EXISTS project_test_accounts (
+  project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  login_url TEXT NOT NULL,
+  username TEXT NOT NULL,
+  password_enc TEXT NOT NULL,
+  password_hint TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);`);
   // The exact content that was sent, as JSON (title, description, priority, team, attachments).
   if (!hasColumn("bug_publications", "content_sent")) d.exec("ALTER TABLE bug_publications ADD COLUMN content_sent TEXT NOT NULL DEFAULT ''");
 
