@@ -24,11 +24,11 @@ function RequestsCard({ requests }: { requests: AgentRequest[] }) {
     <div className="card" data-dashboard-requests>
       <div className="card-header" role="heading" aria-level={2} style={cardHeader}>
         <Bot size={14} /> Requests to a test agent
-        <Link to={`/p/${pid}/automated?view=requests`} style={allLink}>All {requests.length}</Link>
+        <Link to={`/p/${pid}/requests`} style={allLink}>All {requests.length}</Link>
       </div>
       {rows.map((r) => {
         const s = statusOf(r);
-        const to = r.kind === "loadtest" && r.loadVerdict ? `/p/${pid}/requests/${r.id}/load` : `/p/${pid}/automated?view=requests`;
+        const to = r.kind === "loadtest" && r.loadVerdict ? `/p/${pid}/requests/${r.id}/load` : `/p/${pid}/requests`;
         return (
           <Link key={r.id} to={to} className="row" style={{ padding: "6px 16px", minHeight: 38, borderBottom: "1px solid var(--border)", gap: 8, flexWrap: "wrap" }} data-request={r.id}>
             <Badge tone={s.tone} title={s.title}>{s.label}</Badge>
@@ -98,14 +98,14 @@ function TestTable({ title, rows, metric, empty, limit }: { title: string; rows:
       <div className="card-header" role="heading" aria-level={2} style={{ fontSize: "var(--fs-md)" }}>
         {title}
         {shown.length < rows.length && (
-          <Link to={`/p/${pid}/automated`} style={{ margin: "-4px -6px -4px auto", padding: "4px 6px", color: "var(--accent-text)", fontSize: "var(--fs-sm)", fontWeight: 400 }}>All {rows.length}</Link>
+          <Link to={`/p/${pid}/cases?view=tests&filter=all`} style={{ margin: "-4px -6px -4px auto", padding: "4px 6px", color: "var(--accent-text)", fontSize: "var(--fs-sm)", fontWeight: 400 }}>All {rows.length}</Link>
         )}
       </div>
       {rows.length === 0 ? (
         <div className="muted" style={{ padding: 16 }}>{empty}</div>
       ) : (
         shown.map((t) => (
-          <Link key={t.id} to={`/p/${pid}/automated?q=${encodeURIComponent(t.title)}`} className="row" style={{ padding: "8px 16px", borderBottom: "1px solid var(--border)", minHeight: 42 }}>
+          <Link key={t.id} to={`/p/${pid}/cases?view=tests&filter=all&q=${encodeURIComponent(t.title)}`} className="row" style={{ padding: "8px 16px", borderBottom: "1px solid var(--border)", minHeight: 42 }}>
             <StatusIcon status={t.last_status} />
             <div className="grow col" style={{ gap: 0 }}>
               <span className="truncate" title={t.title}>{t.title}</span>
@@ -186,12 +186,12 @@ export function DashboardPage() {
                 />
               )}
               <Stat label="Failing cases" value={s.failingCases} color={s.failingCases ? "var(--failed-fg)" : undefined} sub="Latest result failed or blocked" to={`/p/${pid}/cases?filter=failing`} />
-              <Stat label="Flaky tests" value={s.flakyTests} color={s.flakyTests ? "var(--flaky-fg)" : undefined} sub="In the last 10 automated runs" to={`/p/${pid}/automated?filter=flaky`} />
+              <Stat label="Flaky tests" value={s.flakyTests} color={s.flakyTests ? "var(--flaky-fg)" : undefined} sub="In the last 10 automated runs" to={`/p/${pid}/cases?view=tests&filter=flaky`} />
               <Stat
                 label="Unlinked tests"
                 value={s.unlinkedTests}
                 sub={s.unlinkedTests ? "Link them to cases" : "All linked"}
-                to={`/p/${pid}/automated?filter=unlinked`}
+                to={`/p/${pid}/cases?view=tests`}
               />
             </div>
 

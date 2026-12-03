@@ -438,11 +438,10 @@ each page is its keyboard shortcut.
 | 1 | Requirements | Plan |
 | 2 | Test plan | Plan |
 | 3 | Test cases | Test |
-| 4 | Automated tests | Test |
-| 5 | Runs | Test |
-| 6 | Bug reports | Findings |
-| 7 | Observations | Findings |
-| 8 | Requests | Agent |
+| 4 | Runs | Test |
+| 5 | Bug reports | Findings |
+| 6 | Observations | Findings |
+| 7 | Requests | Agent |
 | e | Sprint reports | More |
 | s | Settings | More |
 
