@@ -49,7 +49,7 @@ A complete example is in [`examples/requirements/shop-requirements.json`](../exa
 
 ## What is linked to a requirement
 
-A requirement is linked to **test cases** as before (a test case made from an agent proposal is linked to the requirements the proposal named), and to the **agent proposals** (manual tests) and **bug reports** that name it (`refs.requirements`: `REQ-3` or the stable id), or that a person linked by hand (on a manual test, **Edit requirements**). The requirement's page lists them. Links only ever resolve inside the project; a reference that matches nothing is shown on the manual test or bug report with the reason (not found, or not a requirement reference), and the Requirements page lists them all under *references to requirements that do not exist*.
+A requirement is linked to **test cases** as before (a draft test case made from an agent suggestion is linked to the requirements the suggestion named), and to the **bug reports** that name it (`refs.requirements`: `REQ-3` or the stable id). The requirement's page lists them. Links only ever resolve inside the project; a reference that matches nothing is shown on the manual test or bug report with the reason (not found, or not a requirement reference), and the Requirements page lists them all under *references to requirements that do not exist*.
 
 Coverage counts **people's decisions**, not the agent's proposals:
 

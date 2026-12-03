@@ -8,9 +8,7 @@ import { PackageError } from "../server/importers/auditpackage.ts";
 import { deleteAudit, importAuditPackage } from "../server/audits.ts";
 import { createRequirement } from "../server/requirements.ts";
 import { approveImported, importRequirements } from "../server/reqimport.ts";
-import {
-  applyManualUpdate, deleteManualTest, draftCasesForWaitingSuggestions, getManualTest, ignoreManualUpdate, listManualTests, reviewManualTest, updateManualTest,
-} from "../server/manualtests.ts";
+import { draftCasesForWaitingSuggestions } from "../server/manualtests.ts";
 
 let n = 0;
 const proj = () => makeProject(`MT${++n}`, `Manual tests ${n}`);
@@ -33,9 +31,18 @@ function files(p: { key: string }, tests: unknown[] | undefined, o: { project?: 
   else if (tests) f.set("manual-tests.json", Buffer.from(JSON.stringify({ version: 1, tests })));
   return bagFromFiles(f);
 }
-const legacy = <T,>(p: { id: number }, f: () => T): T => { const r = f(); undraftManual(p.id); return r; }; // the old way: a proposal waits, no case yet
-const run = (p: { id: number; key: string }, tests: unknown[] | undefined, o: Parameters<typeof files>[2] = {}) => legacy(p, () => importAuditPackage(files(p, tests, o), { projectId: p.id, source: "upload" }));
+const run = (p: { id: number; key: string }, tests: unknown[] | undefined, o: Parameters<typeof files>[2] = {}) => importAuditPackage(files(p, tests, o), { projectId: p.id, source: "upload" });
 const idOf = (p: { id: number }, sourceId: string) => (db.prepare("SELECT id FROM manual_tests WHERE project_id = ? AND source_id = ?").get(p.id, sourceId) as { id: number }).id;
+/** The record of a manual test as the database holds it (the API that used to read it is gone). */
+const getManualTest = (id: number) => {
+  const m = db.prepare("SELECT * FROM manual_tests WHERE id = ?").get(id) as Record<string, any>;
+  return {
+    status: m.review_status as string, reviewedAt: m.reviewed_at as string | null, title: m.title as string, preconditions: m.preconditions as string, category: m.category as string,
+    wcag: JSON.parse(m.wcag) as string[], steps: JSON.parse(m.steps) as string[], viewports: JSON.parse(m.viewports), originAuditId: m.origin_audit_id as string, origin: JSON.parse(m.origin),
+    priority: m.agent_priority as string, pendingUpdate: m.latest_rev > m.applied_rev && m.latest_rev > m.ignored_rev ? m.latest_rev : null,
+    refs: db.prepare("SELECT kind, raw, state, reason FROM manual_test_refs WHERE manual_test_id = ? ORDER BY id").all(id) as { kind: string; raw: string; state: string; reason: string }[],
+  };
+};
 const revs = (id: number) => count("SELECT COUNT(*) AS n FROM manual_test_revisions WHERE manual_test_id = ?", id);
 
 describe("a package with manual tests", () => {
@@ -46,16 +53,13 @@ describe("a package with manual tests", () => {
     assert.deepEqual(s.manualTests.counts, { new: 2, unchanged: 0, updated: 0, pending: 0 });
     assert.deepEqual(s.counts, { new: 1, unchanged: 0, updated: 0, pending: 0 }, "bug reports are counted on their own");
     const t = getManualTest(idOf(p, "focus-order"));
-    assert.equal(t.status, "proposed");
-    assert.equal(t.requiresHumanCheck, true);
-    assert.deepEqual([t.title, t.category, t.wcag, t.steps.length, t.priority], ["Focus order follows the visual order", "accessibility", ["2.4.3"], 2, { agent: "high", human: null, effective: "high" }]);
+    assert.deepEqual([t.title, t.category, t.wcag, t.steps.length, t.priority], ["Focus order follows the visual order", "accessibility", ["2.4.3"], 2, "high"]);
     assert.equal(t.preconditions, "A cart with one item");
     assert.equal(t.originAuditId, "a1");
     assert.equal(t.origin.agent.name, "agent");
-    assert.ok(t.audit && t.agentUpdatedAt, "audit, agent and last update are shown");
     assert.deepEqual(getManualTest(idOf(p, "mobile-layout")).viewports, [{ device: "iPhone 13", width: 390, height: 844 }, { breakpoint: "md" }]);
     assert.equal(count("SELECT COUNT(*) AS n FROM bug_reports WHERE project_id = ?", p.id), 1);
-    assert.equal(count("SELECT COUNT(*) AS n FROM cases WHERE project_id = ?", p.id), 0, "not mixed into the project's own test cases");
+    assert.equal(count("SELECT COUNT(*) AS n FROM cases WHERE project_id = ? AND status = 'draft'", p.id), 2, "each is a draft test case, nothing is ready on its own");
     assert.equal(count("SELECT COUNT(*) AS n FROM results r JOIN runs ru ON ru.id = r.run_id WHERE ru.project_id = ?", p.id), 0, "no result is created, nothing is run");
   });
 
@@ -63,8 +67,9 @@ describe("a package with manual tests", () => {
     const p = proj();
     run(p, [base({ status: "accepted", reviewStatus: "accepted", result: "passed" })]);
     const t = getManualTest(idOf(p, "focus-order"));
-    assert.equal(t.status, "proposed");
-    assert.equal(t.reviewedAt, null);
+    assert.equal(count("SELECT COUNT(*) AS n FROM cases WHERE project_id = ? AND status != 'draft'", p.id), 0, "the case is a draft whatever the agent wrote");
+    assert.equal(t.status, "accepted", "taken in, in the agent's own name");
+    assert.equal(t.title, base().title);
   });
 
   it("a package without manual-tests.json still imports, as before", () => {
@@ -102,8 +107,9 @@ describe("a suggestion is a draft test case at once", () => {
 
   it("the start-up step turns the suggestions that waited into draft cases, once, and leaves a dismissed one alone", () => {
     const p = proj();
-    run(p, [base(), base({ sourceId: "second", title: "Second" }), base({ sourceId: "third", title: "Third" })]); // as they were: waiting, no case
-    reviewManualTest(idOf(p, "third"), "rejected");
+    run(p, [base(), base({ sourceId: "second", title: "Second" }), base({ sourceId: "third", title: "Third" })]);
+    undraftManual(p.id); // as they were before suggestions became drafts: waiting, no case
+    db.prepare("UPDATE manual_tests SET review_status = 'rejected' WHERE id = ?").run(idOf(p, "third"));
     db.prepare("DELETE FROM app_settings WHERE key = 'manual_suggestions_drafted'").run();
     draftCasesForWaitingSuggestions();
     assert.equal(count("SELECT COUNT(*) AS n FROM cases WHERE project_id = ?", p.id), 2);
@@ -172,87 +178,9 @@ describe("importing the same audit again", () => {
     assert.equal((db.prepare("SELECT title FROM manual_tests WHERE id = ?").get(id) as { title: string }).title, base().title, "and the copy is not overwritten");
   });
 
-  it("keeps the agent's version and the person's version apart, and a review is never the agent's judgement", () => {
-    const p = proj();
-    run(p, [base()]);
-    const id = idOf(p, "focus-order");
-    updateManualTest(id, { title: "Mine", humanPriority: "low" });
-    reviewManualTest(id, "accepted");
-    const t = getManualTest(id);
-    assert.deepEqual(t.priority, { agent: "high", human: "low", effective: "low" });
-    assert.equal(t.agentVersion?.title, "Focus order follows the visual order", "what the agent said is still there");
-    assert.equal(t.title, "Mine");
-    assert.equal(t.agentVersion?.priority, "high");
-    updateManualTest(id, { humanPriority: null });
-    assert.equal(getManualTest(id).priority.effective, "high");
-  });
-
-  it("a person can accept, reject and reopen", () => {
-    const p = proj();
-    run(p, [base()]);
-    const id = idOf(p, "focus-order");
-    reviewManualTest(id, "rejected", "not relevant");
-    assert.deepEqual([getManualTest(id).status, getManualTest(id).reviewNote], ["rejected", "not relevant"]);
-    reviewManualTest(id, "proposed");
-    const t = getManualTest(id);
-    assert.deepEqual([t.status, t.reviewedAt], ["proposed", null]);
-  });
 });
 
 describe("a manual test that is missing from the latest run", () => {
-  it("is shown as missing, kept as it was, and present again with no duplicate when it returns", () => {
-    const p = proj();
-    run(p, [base(), base({ sourceId: "second", title: "Second" })]);
-    assert.equal(getManualTest(idOf(p, "second")).latestRun.presence, "no_later_run", "one run only");
-    run(p, [base()]);
-    const id = idOf(p, "second");
-    reviewManualTest(id, "accepted");
-    const r = getManualTest(id).latestRun;
-    assert.deepEqual([r.presence, r.runs, r.lastSeen?.run, r.latest?.run], ["missing", 2, 1, 2]);
-    assert.deepEqual([getManualTest(id).status, getManualTest(id).title], ["accepted", "Second"], "not removed, closed or changed");
-    assert.deepEqual(listManualTests(p.id, { presence: "missing" }).items.map((i) => i.sourceId), ["second"]);
-    assert.deepEqual(listManualTests(p.id).presenceCounts, { present: 1, missing: 1, no_later_run: 0 });
-
-    run(p, [base(), base({ sourceId: "second", title: "Second" })]);
-    assert.equal(getManualTest(id).latestRun.presence, "present");
-    assert.equal(idOf(p, "second"), id, "the same test");
-    assert.equal(count("SELECT COUNT(*) AS n FROM manual_tests WHERE project_id = ?", p.id), 2);
-    assert.equal(revs(id), 1, "unchanged content, no new revision");
-  });
-
-  it("a later run without manual-tests.json says nothing about manual tests", () => {
-    const p = proj();
-    run(p, [base()]);
-    run(p, [base()]);
-    run(p, undefined); // the agent left the file out this time
-    const r = getManualTest(idOf(p, "focus-order")).latestRun;
-    assert.equal(r.presence, "no_later_run");
-    assert.match(r.reason, /no manual-tests\.json/);
-    assert.equal(listManualTests(p.id).presenceCounts.missing, 0);
-  });
-
-  it("an empty manual-tests.json does say that nothing was listed", () => {
-    const p = proj();
-    run(p, [base()]);
-    run(p, []);
-    assert.equal(getManualTest(idOf(p, "focus-order")).latestRun.presence, "missing");
-  });
-
-  it("tests of a deleted audit that a person reviewed stay; untouched proposals go", () => {
-    const p = proj();
-    run(p, [base(), base({ sourceId: "other", title: "Other" })]);
-    reviewManualTest(idOf(p, "focus-order"), "accepted");
-    const auditId = (db.prepare("SELECT id FROM audits WHERE project_id = ?").get(p.id) as { id: number }).id;
-    const r = deleteAudit(auditId);
-    assert.deepEqual([r.manualDeleted, r.manualKept], [1, 1]);
-    const kept = getManualTest(idOf(p, "focus-order"));
-    assert.deepEqual([kept.status, kept.audit], ["accepted", null]);
-    assert.equal(kept.latestRun.presence, "no_later_run");
-    assert.equal(count("SELECT COUNT(*) AS n FROM manual_tests WHERE project_id = ?", p.id), 1);
-    run(p, [base()]); // the audit comes back and the kept test is found again
-    assert.ok(getManualTest(idOf(p, "focus-order")).audit);
-    assert.equal(count("SELECT COUNT(*) AS n FROM manual_tests WHERE project_id = ? AND source_id = 'focus-order'", p.id), 1);
-  });
 });
 
 describe("references stay inside the project", () => {
@@ -300,62 +228,18 @@ describe("references stay inside the project", () => {
     assert.equal(getManualTest(id).refs[0].state, "resolved");
   });
 
-  it("a person can name the requirements a test covers; that edit is theirs and is not overwritten", () => {
-    const p = proj();
-    run(p, [base()]);
-    const id = idOf(p, "focus-order");
-    createRequirement(p.id, { title: "R1" });
-    updateManualTest(id, { requirements: ["REQ-1", "REQ-77"] });
-    assert.deepEqual(getManualTest(id).refs.map((r) => [r.raw, r.state]), [["REQ-1", "resolved"], ["REQ-77", "unresolved"]]);
-    run(p, [base({ title: "Agent changes the title" })]);
-    assert.deepEqual(getManualTest(id).refs.map((r) => r.raw), ["REQ-1", "REQ-77"], "an edited test keeps its links until the person applies the agent's version");
-  });
 });
 
 describe("listing and deleting", () => {
-  it("filters on status, category, priority, WCAG criterion, search and presence", () => {
-    const p = proj();
-    run(p, [
-      base(),
-      base({ sourceId: "contrast", title: "Contrast of error text", wcag: ["1.4.3", "1.4.11"], priority: "low" }),
-      base({ sourceId: "mobile", title: "Phone layout", category: "responsive", wcag: [], viewports: [{ width: 390 }], priority: "medium" }),
-      base({ sourceId: "login-flow", title: "Login makes sense", category: "usability", wcag: [], priority: "critical" }),
-    ]);
-    reviewManualTest(idOf(p, "login-flow"), "accepted");
-    const ids = (o: Parameters<typeof listManualTests>[1]) => listManualTests(p.id, o).items.map((i) => i.sourceId).sort();
-    assert.deepEqual(ids({}), ["contrast", "focus-order", "login-flow", "mobile"]);
-    assert.deepEqual(ids({ status: "accepted" }), ["login-flow"]);
-    assert.deepEqual(ids({ category: "accessibility" }), ["contrast", "focus-order"]);
-    assert.deepEqual(ids({ priority: "critical" }), ["login-flow"]);
-    assert.deepEqual(ids({ wcag: "1.4.11" }), ["contrast"]);
-    assert.deepEqual(ids({ wcag: "any" }), ["contrast", "focus-order"]);
-    assert.deepEqual(ids({ q: "phone" }), ["mobile"]);
-    updateManualTest(idOf(p, "contrast"), { humanPriority: "critical" });
-    assert.deepEqual(ids({ priority: "critical" }), ["contrast", "login-flow"], "the person's priority counts when they set one");
-    assert.deepEqual(listManualTests(p.id).wcagCriteria, ["1.4.3", "1.4.11", "2.4.3"]);
-    assert.deepEqual(listManualTests(p.id).counts, { proposed: 3, accepted: 1 });
-    assert.throws(() => listManualTests(p.id, { category: "nope" }), /category must be one of/);
-    assert.throws(() => listManualTests(p.id, { presence: "gone" }), /presence must be one of/);
-  });
-
   it("is project scoped: the same ids in two projects are two tests", () => {
     const a = proj();
     const b = proj();
     run(a, [base()]);
-    assert.equal(listManualTests(b.id).items.length, 0);
+    assert.equal(count("SELECT COUNT(*) AS n FROM manual_tests WHERE project_id = ?", b.id), 0);
     run(b, [base()]);
-    assert.equal(listManualTests(a.id).items.length, 1);
-    assert.equal(listManualTests(b.id).items.length, 1);
+    assert.equal(count("SELECT COUNT(*) AS n FROM manual_tests WHERE project_id = ?", a.id), 1);
+    assert.equal(count("SELECT COUNT(*) AS n FROM manual_tests WHERE project_id = ?", b.id), 1);
     assert.notEqual(idOf(a, "focus-order"), idOf(b, "focus-order"));
   });
 
-  it("deleting an accepted test needs confirmation", () => {
-    const p = proj();
-    run(p, [base()]);
-    const id = idOf(p, "focus-order");
-    reviewManualTest(id, "accepted");
-    assert.throws(() => deleteManualTest(id), /accepted/);
-    deleteManualTest(id, true);
-    assert.equal(count("SELECT COUNT(*) AS n FROM manual_tests WHERE project_id = ?", p.id), 0);
-  });
 });

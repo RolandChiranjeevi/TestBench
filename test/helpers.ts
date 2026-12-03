@@ -70,3 +70,8 @@ export function undraftManual(projectId: number) {
   db.prepare("UPDATE manual_tests SET case_id = NULL, review_status = 'proposed', reviewed_at = NULL, review_note = '', reviewed_by = '' WHERE project_id = ?").run(projectId);
   db.prepare("UPDATE projects SET next_case_number = (SELECT COALESCE(MAX(number), 0) + 1 FROM cases WHERE project_id = ?) WHERE id = ?").run(projectId, projectId);
 }
+
+/** What a person's decision on a manual test suggestion used to do (the page for it is gone): the review status, set straight in the table. Only to set up the coverage counts that still read it. */
+export function reviewManual(id: number, status: "proposed" | "accepted" | "rejected") {
+  db.prepare("UPDATE manual_tests SET review_status = ? WHERE id = ?").run(status, id);
+}

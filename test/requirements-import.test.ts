@@ -2,14 +2,13 @@ import "./env.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { db } from "../server/db.ts";
-import { makeCase, makeProject, undraftManual } from "./helpers.ts";
+import { makeCase, makeProject, reviewManual, undraftManual } from "./helpers.ts";
 import { bagFromFiles } from "../server/importers/bag.ts";
 import { importAuditPackage, reviewBugReport } from "../server/audits.ts";
 import { agentRequirements } from "../server/agentexport.ts";
 import { getRequirement, kindProblem, listRequirements, setRequirementCases } from "../server/requirements.ts";
 import { approveImported, importRequirements, RequirementImportError } from "../server/reqimport.ts";
 import { requirementCoverage } from "../server/reqlinks.ts";
-import { reviewManualTest } from "../server/manualtests.ts";
 
 import { setDisplayName } from "../server/actor.ts";
 
@@ -210,13 +209,13 @@ describe("the requirements an agent reads", () => {
     assert.equal(requirementCoverage(p.id).summary.withoutTest, 1);
     const tid = (db.prepare("SELECT id FROM manual_tests WHERE project_id = ?").get(p.id) as { id: number }).id;
     const bid = (db.prepare("SELECT id FROM bug_reports WHERE project_id = ?").get(p.id) as { id: number }).id;
-    reviewManualTest(tid, "accepted");
+    reviewManual(tid, "accepted");
     reviewBugReport(bid, "accepted");
     c = agentRequirements(p.id).requirements[0].coverage;
     assert.deepEqual([c.manualTestsAccepted, c.hasTest, c.openBugs], [1, true, 1]);
     const links = agentRequirements(p.id).requirements[0].links;
     assert.deepEqual([links.manualTests.map((t) => t.sourceId), links.bugs.map((b) => b.title)], [["t1"], ["Card fails"]]);
-    reviewManualTest(tid, "rejected");
+    reviewManual(tid, "rejected");
     assert.equal(agentRequirements(p.id).requirements[0].links.manualTests.length, 0, "a rejected test is no longer a link");
   });
 });
@@ -241,7 +240,7 @@ describe("coverage of requirements", () => {
     const c = makeCase(p.id, "Case for R3");
     setRequirementCases(byExternal(p, "R3").id, p.id, [c.id]);
     audit(p, ["R1", "R2"]);
-    reviewManualTest((db.prepare("SELECT id FROM manual_tests WHERE project_id = ?").get(p.id) as { id: number }).id, "accepted");
+    reviewManual((db.prepare("SELECT id FROM manual_tests WHERE project_id = ?").get(p.id) as { id: number }).id, "accepted");
     reviewBugReport((db.prepare("SELECT id FROM bug_reports WHERE project_id = ?").get(p.id) as { id: number }).id, "accepted");
     audit(p, ["R1"]); // the second run only names R1; the accepted copies keep naming R1 and R2 and the newer version waits as a revision
     const cov = requirementCoverage(p.id);
@@ -285,7 +284,7 @@ describe("coverage of requirements", () => {
     importApproved(p.id, file(p, [req()]));
     importApproved(other.id, file(other, [req()]));
     audit(other, ["CHK-001"]);
-    reviewManualTest((db.prepare("SELECT id FROM manual_tests WHERE project_id = ?").get(other.id) as { id: number }).id, "accepted");
+    reviewManual((db.prepare("SELECT id FROM manual_tests WHERE project_id = ?").get(other.id) as { id: number }).id, "accepted");
     assert.deepEqual([listRequirements(p.id)[0].links.manualTests, listRequirements(p.id)[0].links.audit], [{ accepted: 0, proposed: 0 }, "no_audit"]);
     assert.equal(listRequirements(other.id)[0].links.manualTests.accepted, 1);
   });

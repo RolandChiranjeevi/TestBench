@@ -259,7 +259,7 @@ export function CaseEditor({ caseId, suites, onClose, onDeleted, onDuplicated }:
               <div className="origin-row">
                 <Lightbulb size={13} aria-hidden="true" />
                 <span className="grow">
-                  From the agent suggestion “{data.proposal.title}”{data.created_by ? `, made into a case by ${data.created_by}` : ""}. A newer version waits there; it never changes this case by itself.
+                  Made from an agent suggestion{data.created_by ? ` by ${data.created_by}` : ""}.
                   {draft.status === "draft" && " This is a draft until you mark it ready."}
                 </span>
                 {draft.status === "draft" && <Button needs="tester" variant="primary" size="sm" onClick={() => update({ status: "ready" }, true)}>Mark ready</Button>}
