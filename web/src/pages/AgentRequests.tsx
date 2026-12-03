@@ -408,7 +408,8 @@ function DiscoverModal({ onClose }: { onClose: () => void }) {
 
 /**
  * A code-discover (admin only): the agent reads one branch of a repository, as origin/<branch> was last fetched, scans it for secrets and known flaws and proposes test cases. It runs
- * nothing and writes nothing in the repository. The repository is a name from the agent's own profile (`repos`); the agent stops if it does not know the name.
+ * nothing and writes nothing in the repository. The repository is its address; the agent finds the local clone through its own profile (`repos`) and stops unless that clone's
+ * origin is the same repository.
  */
 function CodeDiscoverModal({ onClose }: { onClose: () => void }) {
   const [repo, setRepo] = useState("");
@@ -424,7 +425,7 @@ function CodeDiscoverModal({ onClose }: { onClose: () => void }) {
       </Modal>
     );
   }
-  const missing = !name.trim() ? "Give the request a name first" : !repo.trim() ? "Give the repository name" : !branch.trim() ? "Give the branch" : undefined;
+  const missing = !name.trim() ? "Give the request a name first" : !repo.trim() ? "Give the repository address" : !branch.trim() ? "Give the branch" : undefined;
   return (
     <Modal
       title="Request code discover"
@@ -444,9 +445,11 @@ function CodeDiscoverModal({ onClose }: { onClose: () => void }) {
         </div>
         <NameField name={name} setName={setName} required />
         <div className="field">
-          <label htmlFor="rq-code-repo">Repository</label>
-          <input id="rq-code-repo" className="input mono" placeholder="shop-web" value={repo} maxLength={64} onChange={(e) => setRepo(e.target.value)} />
-          <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>The name under <code className="inline">repos</code> in the agent's profile. The agent stops if it does not know it.</span>
+          <label htmlFor="rq-code-repo">Repository address</label>
+          <input id="rq-code-repo" className="input mono" placeholder="https://github.com/owner/name" value={repo} maxLength={300} onChange={(e) => setRepo(e.target.value)} />
+          <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>
+            Private works too: nothing is fetched. The agent reads its local clone (listed under <code className="inline">repos</code> in its profile) and stops unless that clone's origin is this repository.
+          </span>
         </div>
         <div className="field">
           <label htmlFor="rq-code-branch">Branch</label>
