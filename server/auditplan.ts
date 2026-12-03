@@ -1,4 +1,5 @@
 import { db } from "./db.ts";
+import { latestStatusByCase } from "./requirements.ts";
 import { actorName, actorUserId } from "./actor.ts";
 import { AuditError, resolveRefs } from "./auditcommon.ts";
 import type { CoverageGapItem, ParsedPackage, PlanItem } from "./importers/auditpackage.ts";
@@ -271,10 +272,11 @@ export function auditPlan(auditId: number) {
   if (!a) return null;
   const link = (raw: string) => linkRequirement(a.projectId, a.projectKey, raw);
   // The test cases an agent linked to each plan item (cases.plan_item_id, set by a finding that names planItem). Read only: a person sees them here, and nothing here changes the link.
-  const casesOf = new Map<number, { id: number; key: string; number: number; title: string; status: string }[]>();
+  const lastStatus = latestStatusByCase(a.projectId);
+  const casesOf = new Map<number, { id: number; key: string; number: number; title: string; status: string; lastStatus: string | null }[]>();
   for (const c of db.prepare("SELECT plan_item_id AS item, id, number, title, status FROM cases WHERE plan_item_id IN (SELECT id FROM audit_plan_items WHERE audit_id = ?) ORDER BY number").all(auditId) as { item: number; id: number; number: number; title: string; status: string }[]) {
     const list = casesOf.get(c.item) ?? [];
-    list.push({ id: c.id, key: `${a.projectKey}-${c.number}`, number: c.number, title: c.title, status: c.status });
+    list.push({ id: c.id, key: `${a.projectKey}-${c.number}`, number: c.number, title: c.title, status: c.status, lastStatus: lastStatus.get(c.id) ?? null });
     casesOf.set(c.item, list);
   }
   const planItems = (db.prepare("SELECT * FROM audit_plan_items WHERE audit_id = ? ORDER BY position, id").all(auditId) as Record<string, any>[]).map((r) => ({

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, ChevronDown, ChevronRight, ClipboardList, Copy, Download, History, Pencil, Plus } from "lucide-react";
+import { AlertTriangle, Check, ClipboardList, Copy, Download, Pencil, Plus } from "lucide-react";
 import { api, formatDateTime } from "../api";
 import { Empty, ListSkeleton, Modal, useToast } from "../components/ui";
 import { Badge, PriorityBadge } from "../components/Badge";
@@ -9,6 +9,8 @@ import { Button } from "../components/Button";
 import { FilterChip } from "../components/FilterChip";
 import { planToMarkdown } from "../planMarkdown";
 import { AutomationSuggestions } from "./AutomationSuggestions";
+import { DetailBody, DetailHeader, DetailPane } from "../components/DetailPane";
+import { itemProgress, planProgress, type ProgressState } from "../planProgress";
 
 interface PlanLink { raw: string; state: string; label: string; requirementId: number | null; reason: string }
 type PlanStatus = "proposed" | "draft" | "approved" | "rejected";
@@ -17,7 +19,7 @@ interface PlanItem {
   sourceId: string; title: string; type: string; risk: string; priority: string; readiness: string; preconditions: string; testData: string;
   steps: string[]; acceptanceCriteria: string; automation: string; result: string | null; requirements: PlanLink[];
   /** The test cases an agent linked to this item. Read only. */
-  cases: { id: number; key: string; number: number; title: string; status: string }[];
+  cases: { id: number; key: string; number: number; title: string; status: string; lastStatus: string | null }[];
   origin: "agent" | "human"; status: PlanStatus; editedBy: string | null; editedAt: string | null; decidedBy: string | null; decidedAt: string | null;
   /** The agent's newer version (or its leaving the item out) of an item a person owns. It waits until a person applies or ignores it. */
   pending: { removed: boolean; changes: Change[] } | null;
@@ -64,12 +66,15 @@ export function TestPlanPage() {
   const [priority, setPriority] = useState("");
   const [type, setType] = useState("");
   const [unclear, setUnclear] = useState(false);
-  const [open, setOpen] = useState<Set<string>>(new Set());
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [addingGap, setAddingGap] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
+  const [exportMenu, setExportMenu] = useState(false);
+  const tab: "items" | "gaps" | "history" = sp.get("tab") === "gaps" ? "gaps" : sp.get("tab") === "history" ? "history" : "items";
+  const selectedId = sp.get("item");
+  const setParam = (k: string, v: string | null) => setSp((p) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
+  const [noCase, setNoCase] = useState(false);
   const qc = useQueryClient();
   const { data: audits, isLoading } = useQuery({ queryKey: ["audits", pid], queryFn: () => api.get<AuditRow[]>(`/api/projects/${pid}/audits`) });
   const withPlan = (audits ?? []).filter((a) => a.planItems + a.coverageGaps > 0);
@@ -78,7 +83,7 @@ export function TestPlanPage() {
   const { data, isLoading: planLoading } = useQuery({ queryKey: ["audit-plan", audit?.id], enabled: !!audit, queryFn: () => api.get<PlanView>(`/api/audits/${audit!.id}/plan`) });
 
   const { data: history } = useQuery({
-    queryKey: ["audit-history", audit?.id], enabled: !!audit && showHistory,
+    queryKey: ["audit-history", audit?.id], enabled: !!audit && tab === "history",
     queryFn: async () => {
       const [items, gaps] = await Promise.all([api.get<HistoryEntry[]>(`/api/audits/${audit!.id}/history`), api.get<HistoryEntry[]>(`/api/audits/${audit!.id}/gaps/history`)]);
       // One panel, oldest first (the panel turns it round): plan items and gaps interleaved by time, each entry keeping its own order.
@@ -98,14 +103,14 @@ export function TestPlanPage() {
   const types = useMemo(() => [...new Set(items.map((x) => x.type).filter(Boolean))].sort(), [items]);
   const label = (x: PlanItem) => (x.origin === "agent" && x.status === "proposed" && !x.editedAt ? "AI proposal" : x.status);
   const statuses = useMemo(() => [...new Set(items.map(label))], [items]);
-  const shown = items.filter((x) => (!priority || x.priority === priority) && (!type || x.type === type) && (!unclear || x.readiness === "needs-clarification") && (!status || label(x) === status));
-  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const shown = items.filter((x) => (!priority || x.priority === priority) && (!type || x.type === type) && (!unclear || x.readiness === "needs-clarification") && (!status || label(x) === status) && (!noCase || x.cases.length === 0));
+  const selected = items.find((x) => x.sourceId === selectedId) ?? null;
 
   // A link such as #plan-TPI-004 opens that item and scrolls to it once the plan has loaded.
   useEffect(() => {
     if (!data || !location.hash) return;
     const hit = data.planItems.find((x) => anchor(x.sourceId) === location.hash.slice(1));
-    if (hit) setOpen((o) => new Set(o).add(hit.sourceId));
+    if (hit && !sp.get("item")) setParam("item", hit.sourceId);
     setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "center" }), 0);
   }, [data]);
 
@@ -136,152 +141,182 @@ export function TestPlanPage() {
     );
   }
 
-  const top = priorities[0];
-  const stats: [number, string][] = [
-    [items.length, "plan items"],
-    ...(top ? [[items.filter((x) => x.priority === top).length, `${top}, highest priority`] as [number, string]] : []),
-    [items.filter((x) => label(x) === "AI proposal").length, "AI proposals, not reviewed"],
-    [items.filter((x) => x.status === "approved").length, "approved"],
-    [items.filter((x) => x.pending).length, "with an agent update waiting"],
-    [items.filter((x) => x.readiness === "needs-clarification").length, "need clarification"],
-    [data?.coverageGaps.length ?? 0, "coverage gaps"],
-  ];
+  const progress = planProgress(items);
+  const decide = (x: PlanItem, status: "draft" | "approved" | "rejected", ok: string) => act(() => api.post<PlanView>(`${item(x.sourceId)}/decision`, { status }), ok);
+  const PROGRESS_TONE: Record<ProgressState, "neutral" | "info" | "accent" | "ok" | "fail"> = { none: "neutral", draft: "info", ready: "accent", passed: "ok", failed: "fail" };
+  const tabLink = (id: "items" | "gaps" | "history", text: string, n?: number) => (
+    <button key={id} role="tab" aria-selected={tab === id} className={`tab${tab === id ? " active" : ""}`} onClick={() => setSp((p) => { const nx = new URLSearchParams(p); if (id === "items") nx.delete("tab"); else nx.set("tab", id); nx.delete("item"); return nx; }, { replace: true })}>
+      {text}{n != null && <span className="count">{n}</span>}
+    </button>
+  );
 
   return (
-    <>
-      <div className="topbar">
-        <h1>Test plan</h1>
-        <span className="spacer" />
-        {withPlan.length > 1 && (
-          <select className="select" aria-label="Audit" value={audit.id} onChange={(e) => setSp({ audit: e.target.value })}>
-            {withPlan.map((a) => <option key={a.id} value={a.id}>{a.title || a.agentAuditId}</option>)}
-          </select>
-        )}
-        <Button needs="tester" variant="primary" size="sm" onClick={() => setAdding(true)} disabled={!data}><Plus size={13} /> Add item</Button>
-        <Button size="sm" aria-pressed={showHistory} onClick={() => setShowHistory(!showHistory)}><History size={13} /> History</Button>
-        <Button size="sm" onClick={copy} disabled={!data}><Copy size={13} /> Copy as Markdown</Button>
-        <Button size="sm" onClick={download} disabled={!data}><Download size={13} /> Download .md</Button>
-      </div>
-      <div className="content">
-        {planLoading || !data ? <ListSkeleton rows={4} /> : (
-          <div className="plan-page">
-            <div className="faint" style={{ fontSize: "var(--fs-md)" }}>
-              {data.audit.title || data.audit.agentAuditId}. A plan says what the audit planned to check and what it did not verify. It is not a test run, and it does not make a requirement covered. The agent proposes; you decide. An item becomes yours when you edit, approve, reject or add it, and a later import never changes it.
-            </div>
-            <div className="plan-stats">
-              {stats.map(([n, label]) => <div key={label}><b>{n}</b><span>{label}</span></div>)}
-            </div>
-            <div className="plan-gaps" role="region" aria-label="Not verified">
-              <div className="row" style={{ gap: 6 }}>
-                <AlertTriangle size={14} /><strong>Not verified</strong><span className="faint">{data.coverageGaps.length}</span>
-                <span className="spacer" />
-                <Button needs="tester" size="sm" onClick={() => setAddingGap(true)}><Plus size={13} /> Add gap</Button>
-              </div>
-              {data.coverageGaps.length === 0 ? <p className="faint" style={{ margin: "6px 0 0" }}>Nothing is recorded as not verified.</p> : (
-                <ul>
-                  {data.coverageGaps.map((g) => <GapRow key={g.sourceId} g={g} reqs={reqs} act={act} url={`${gapBase}/${encodeURIComponent(g.sourceId)}`} />)}
-                </ul>
-              )}
-            </div>
-            {items.length > 0 && (
-              <div className="plan-filters" role="group" aria-label="Filter plan items">
-                {priorities.length > 1 && <>
-                  <span className="faint">Priority</span>
-                  {["", ...priorities].map((v) => <FilterChip key={v || "all"} pressed={priority === v} onClick={() => setPriority(v)}>{v || "All"}</FilterChip>)}
-                </>}
-                {types.length > 1 && <>
-                  <span className="faint" style={{ marginLeft: 8 }}>Type</span>
-                  {["", ...types].map((v) => <FilterChip key={v || "all"} pressed={type === v} onClick={() => setType(v)}>{v || "All"}</FilterChip>)}
-                </>}
-                {statuses.length > 1 && <>
-                  <span className="faint" style={{ marginLeft: 8 }}>Status</span>
-                  {["", ...statuses].map((v) => <FilterChip key={v || "all"} pressed={status === v} onClick={() => setStatus(v)}>{v ? v[0].toUpperCase() + v.slice(1) : "All"}</FilterChip>)}
-                </>}
-                <span style={{ marginLeft: 8 }}><FilterChip pressed={unclear} onClick={() => setUnclear(!unclear)}>Needs clarification</FilterChip></span>
-                <span className="spacer" />
-                <Button variant="ghost" size="sm" onClick={() => setOpen(open.size ? new Set() : new Set(shown.map((x) => x.sourceId)))}>{open.size ? "Collapse all" : "Expand all"}</Button>
-              </div>
-            )}
-            {showHistory && <HistoryPanel entries={history} />}
-            {items.length === 0 ? <p className="faint">No plan items.</p> : (
-              <div className="plan-table" role="list">
-                <div className="plan-row plan-head" aria-hidden="true"><span /><span>ID</span><span>Plan item</span><span className="c-type">Type</span><span>Priority</span><span className="c-auto">Automation</span></div>
-                {shown.map((x) => {
-                  const isOpen = open.has(x.sourceId);
-                  return (
-                    <div key={x.sourceId} id={anchor(x.sourceId)} role="listitem" className="plan-entry">
-                      <button className="plan-row" aria-expanded={isOpen} aria-controls={`${anchor(x.sourceId)}-detail`} onClick={() => toggle(x.sourceId)}>
-                        <span aria-hidden="true">{isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
-                        <span className="mono muted key-col">{x.sourceId}</span>
-                        <span className="plan-title">{x.title}{x.readiness === "needs-clarification" && <span className="plan-unclear"> · needs clarification</span>} <span className="plan-marks"><PlanMarks x={x} />{ownerNote(x) && <span className="faint plan-owner">{ownerNote(x)}</span>}{x.cases.length > 0 && <span className="chip" title="Test cases an agent linked to this plan item. Open the item to see them.">{x.cases.length} test case{x.cases.length === 1 ? "" : "s"}</span>}</span></span>
-                        <span className="muted c-type">{x.type}</span>
-                        <span>{x.priority && <PriorityBadge value={x.priority} />}</span>
-                        <span className="c-auto">{isAutomated(x) ? <span className="plan-auto"><Check size={12} /> Scripted</span> : <span className="muted">{x.automation ? "Manual" : ""}</span>}</span>
-                      </button>
-                      {isOpen && (
-                        <div className="plan-detail" id={`${anchor(x.sourceId)}-detail`}>
-                          {x.pending && <PendingBanner pending={x.pending} noun="item" onApply={() => act(() => api.post<PlanView>(`${item(x.sourceId)}/pending`, { action: "apply" }), x.pending!.removed ? "Removed, as the agent's plan left it out" : "Applied the agent's version. It is a draft until you approve it.")}
-                            onIgnore={() => act(() => api.post<PlanView>(`${item(x.sourceId)}/pending`, { action: "ignore" }), "Kept your version")} />}
-                          {editing === x.sourceId ? (
-                            <ItemEditor x={x} onCancel={() => setEditing(null)}
-                              onSave={(d, decision) => act(async () => {
-                                let plan = await api.patch<PlanView>(item(x.sourceId), bodyOf(d));
-                                if (decision) plan = await api.post<PlanView>(`${item(x.sourceId)}/decision`, { status: decision });
-                                return plan;
-                              }, decision === "approved" ? "Approved" : decision === "rejected" ? "Rejected" : "Saved as a draft").then((r) => { if (r) setEditing(null); })} />
-                          ) : (
-                            <>
-                              <div className="plan-actions">
-                                <Button needs="tester" size="sm" onClick={() => setEditing(x.sourceId)}><Pencil size={13} /> Edit</Button>
-                                {x.status !== "approved" && <Button needs="tester" size="sm" variant="primary" onClick={() => act(() => api.post<PlanView>(`${item(x.sourceId)}/decision`, { status: "approved" }), "Approved")}><Check size={13} /> Approve</Button>}
-                                {x.status !== "rejected" && <Button needs="tester" size="sm" onClick={() => act(() => api.post<PlanView>(`${item(x.sourceId)}/decision`, { status: "rejected" }), "Rejected")}>Reject</Button>}
-                                {x.status !== "draft" && <Button needs="tester" size="sm" variant="ghost" onClick={() => act(() => api.post<PlanView>(`${item(x.sourceId)}/decision`, { status: "draft" }), "Saved as a draft")}>Save as draft</Button>}
-                                <span className="faint plan-who">
-                                  {x.origin === "agent" && x.status === "proposed" && !x.editedAt ? "Proposed by the agent. Nobody has reviewed it." : [ownerNote(x), x.editedAt && formatDateTime(x.editedAt), x.decidedBy && x.status !== "draft" && `${x.status === "approved" ? "Approved" : "Rejected"} by ${x.decidedBy}`].filter(Boolean).join(" · ")}
-                                </span>
-                              </div>
-                              <div className="plan-refs">
-                                {x.risk && <span className="chip">risk {x.risk}</span>}
-                                {x.result && <span className="chip">{x.result}</span>}
-                                {reqs(x.requirements)}
-                              </div>
-                              {text("Preconditions", x.preconditions)}
-                              {text("Test data", x.testData)}
-                              {x.steps.length > 0 && <><h4>Steps</h4><ol>{x.steps.map((st, i) => <li key={i}>{st}</li>)}</ol></>}
-                              {text("Acceptance criteria", x.acceptanceCriteria)}
-                              {text("Automation", x.automation)}
-                              {x.cases.length > 0 && (
-                                <>
-                                  <h4>Test cases</h4>
-                                  <ul data-plan-cases={x.sourceId}>
-                                    {x.cases.map((c) => <li key={c.id}><Link to={`/p/${pid}/cases?case=${c.id}`} style={{ color: "var(--accent-text)" }}><span className="mono">{c.key}</span> {c.title}</Link> <span className="faint">({c.status})</span></li>)}
-                                  </ul>
-                                </>
-                              )}
-                              <AutomationSuggestions pid={pid} scope={{ kind: "plan_item", auditId: audit.id, sourceId: x.sourceId }} itemStatus={x.status} />
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                {shown.length === 0 && <p className="faint" style={{ padding: 12, margin: 0 }}>No plan item matches these filters.</p>}
-              </div>
-            )}
-            <div className="faint" style={{ fontSize: "var(--fs-sm)" }}>Showing {shown.length} of {items.length} plan items. Click a row to open it.</div>
+    <div className="split">
+      <div className="pane grow" style={{ display: "flex", flexDirection: "column" }}>
+        <div className="topbar">
+          <h1>Test plan</h1>
+          <div className="tabs" role="tablist" aria-label="Test plan">
+            {tabLink("items", "Plan items", items.length)}
+            {tabLink("gaps", "Not verified", data?.coverageGaps.length ?? 0)}
+            {tabLink("history", "History")}
           </div>
-        )}
+          <span className="spacer" />
+          <label className="row muted" style={{ fontSize: "var(--fs-md)" }} title="The audit run this plan came from">
+            Plan from
+            <select className="select" aria-label="Audit" value={audit.id} disabled={withPlan.length < 2} onChange={(e) => setSp({ audit: e.target.value })}>
+              {withPlan.map((a) => <option key={a.id} value={a.id}>{a.title || a.agentAuditId}</option>)}
+            </select>
+          </label>
+          {tab === "items" && <Button needs="tester" variant="primary" size="sm" onClick={() => setAdding(true)} disabled={!data}><Plus size={13} /> Add item</Button>}
+          {tab === "gaps" && <Button needs="tester" size="sm" onClick={() => setAddingGap(true)} disabled={!data}><Plus size={13} /> Add gap</Button>}
+          <span style={{ position: "relative" }}>
+            <Button size="sm" aria-haspopup="menu" aria-expanded={exportMenu} onClick={() => setExportMenu(!exportMenu)} disabled={!data}><Download size={13} /> Export</Button>
+            {exportMenu && (
+              <>
+                <div style={{ position: "fixed", inset: 0, zIndex: 9 }} onClick={() => setExportMenu(false)} />
+                <div className="card" role="menu" style={{ position: "absolute", right: 0, top: 32, zIndex: 10, padding: 4, boxShadow: "var(--shadow)", background: "var(--bg-elev)", width: 190 }}>
+                  <button className="nav-item" role="menuitem" onClick={() => { setExportMenu(false); copy(); }}><Copy size={13} /> Copy as Markdown</button>
+                  <button className="nav-item" role="menuitem" onClick={() => { setExportMenu(false); download(); }}><Download size={13} /> Download .md</button>
+                </div>
+              </>
+            )}
+          </span>
+        </div>
+        <div className="content">
+          {planLoading || !data ? <ListSkeleton rows={4} /> : (
+            <div className="plan-page">
+              <div className="faint" style={{ fontSize: "var(--fs-md)" }}>
+                {data.audit.title || data.audit.agentAuditId}. What the audit planned to check. It is not a test run; the agent proposes and you decide.
+              </div>
+              {tab === "items" && (
+                <>
+                  <div className="plan-stats" aria-label="Progress">
+                    <div><b>{progress.withCase}</b><span>of {progress.total} have a test case</span></div>
+                    <div><b>{progress.ready}</b><span>have a ready case</span></div>
+                    <div><b>{progress.passed}</b><span>last run passed</span></div>
+                    <div><b>{progress.failed}</b><span>last run failed</span></div>
+                    <div><b>{items.filter((x) => label(x) === "AI proposal").length}</b><span>AI proposals, not reviewed</span></div>
+                    <div><b>{items.filter((x) => x.pending).length}</b><span>with an agent update waiting</span></div>
+                  </div>
+                  {items.length > 0 && (
+                    <div className="plan-filters" role="group" aria-label="Filter plan items">
+                      {priorities.length > 1 && <>
+                        <span className="faint">Priority</span>
+                        {["", ...priorities].map((v) => <FilterChip key={v || "all"} pressed={priority === v} onClick={() => setPriority(v)}>{v || "All"}</FilterChip>)}
+                      </>}
+                      {types.length > 1 && <>
+                        <span className="faint" style={{ marginLeft: 8 }}>Type</span>
+                        {["", ...types].map((v) => <FilterChip key={v || "all"} pressed={type === v} onClick={() => setType(v)}>{v || "All"}</FilterChip>)}
+                      </>}
+                      {statuses.length > 1 && <>
+                        <span className="faint" style={{ marginLeft: 8 }}>Status</span>
+                        {["", ...statuses].map((v) => <FilterChip key={v || "all"} pressed={status === v} onClick={() => setStatus(v)}>{v ? v[0].toUpperCase() + v.slice(1) : "All"}</FilterChip>)}
+                      </>}
+                      <span style={{ marginLeft: 8, display: "inline-flex", gap: 6 }}>
+                        <FilterChip pressed={noCase} onClick={() => setNoCase(!noCase)}>No test case</FilterChip>
+                        <FilterChip pressed={unclear} onClick={() => setUnclear(!unclear)}>Needs clarification</FilterChip>
+                      </span>
+                    </div>
+                  )}
+                  {items.length === 0 ? <p className="faint">No plan items.</p> : (
+                    <div className="plan-table" role="list">
+                      <div className="plan-row prog-row plan-head" aria-hidden="true"><span /><span>ID</span><span>Plan item</span><span className="c-type">Type</span><span>Priority</span><span className="c-auto">Progress</span></div>
+                      {shown.map((x) => {
+                        const pr = itemProgress(x.cases);
+                        return (
+                          <div key={x.sourceId} id={anchor(x.sourceId)} role="listitem" className="plan-entry">
+                            <button className={`plan-row prog-row${selectedId === x.sourceId ? " selected" : ""}`} aria-current={selectedId === x.sourceId ? "true" : undefined} onClick={() => setParam("item", x.sourceId)}>
+                              <span aria-hidden="true" />
+                              <span className="mono muted key-col">{x.sourceId}</span>
+                              <span className="plan-title">{x.title}{x.readiness === "needs-clarification" && <span className="plan-unclear"> · needs clarification</span>} <span className="plan-marks"><PlanMarks x={x} />{ownerNote(x) && <span className="faint plan-owner">{ownerNote(x)}</span>}</span></span>
+                              <span className="muted c-type">{x.type}</span>
+                              <span>{x.priority && <PriorityBadge value={x.priority} />}</span>
+                              <span className="c-auto"><Badge tone={PROGRESS_TONE[pr.state]} title={`${x.cases.length} test case${x.cases.length === 1 ? "" : "s"} made for this plan item`}>{pr.label}</Badge></span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                      {shown.length === 0 && <p className="faint" style={{ padding: 12, margin: 0 }}>No plan item matches these filters.</p>}
+                    </div>
+                  )}
+                  <div className="faint" style={{ fontSize: "var(--fs-sm)" }}>Showing {shown.length} of {items.length} plan items. Click a row to open it.</div>
+                </>
+              )}
+              {tab === "gaps" && (
+                <div className="plan-gaps" role="region" aria-label="Not verified">
+                  <div className="row" style={{ gap: 6 }}><AlertTriangle size={14} /><strong>Not verified</strong><span className="faint">{data.coverageGaps.length}</span></div>
+                  {data.coverageGaps.length === 0 ? <p className="faint" style={{ margin: "6px 0 0" }}>Nothing is recorded as not verified.</p> : (
+                    <ul>
+                      {data.coverageGaps.map((g) => <GapRow key={g.sourceId} g={g} reqs={reqs} act={act} url={`${gapBase}/${encodeURIComponent(g.sourceId)}`} />)}
+                    </ul>
+                  )}
+                </div>
+              )}
+              {tab === "history" && <HistoryPanel entries={history} />}
+            </div>
+          )}
+        </div>
       </div>
+      {tab === "items" && selected && (
+        <DetailPane label="Plan item" onClose={() => setParam("item", null)}>
+          <DetailHeader id={<span className="mono muted">{selected.sourceId}</span>} status={<span className="plan-marks"><PlanMarks x={selected} /></span>} onClose={() => setParam("item", null)}
+            actions={editing !== selected.sourceId ? (
+              <>
+                <Button needs="tester" size="sm" onClick={() => setEditing(selected.sourceId)}><Pencil size={13} /> Edit</Button>
+                {selected.status !== "approved" && <Button needs="tester" size="sm" variant="primary" onClick={() => decide(selected, "approved", "Approved")}><Check size={13} /> Approve</Button>}
+                {selected.status !== "rejected" && <Button needs="tester" size="sm" onClick={() => decide(selected, "rejected", "Rejected")}>Reject</Button>}
+                {selected.status !== "draft" && <Button needs="tester" size="sm" variant="ghost" onClick={() => decide(selected, "draft", "Saved as a draft")}>Save as draft</Button>}
+              </>
+            ) : undefined} />
+          <DetailBody>
+            <div className="title-input" style={{ fontSize: 20, fontWeight: 600, overflowWrap: "anywhere" }}>{selected.title}</div>
+            {selected.pending && <PendingBanner pending={selected.pending} noun="item" onApply={() => act(() => api.post<PlanView>(`${item(selected.sourceId)}/pending`, { action: "apply" }), selected.pending!.removed ? "Removed, as the agent's plan left it out" : "Applied the agent's version. It is a draft you approve again.")}
+              onIgnore={() => act(() => api.post<PlanView>(`${item(selected.sourceId)}/pending`, { action: "ignore" }), "Kept your version")} />}
+            {editing === selected.sourceId ? (
+              <ItemEditor x={selected} onCancel={() => setEditing(null)}
+                onSave={(d, decision) => act(async () => {
+                  let plan = await api.patch<PlanView>(item(selected.sourceId), bodyOf(d));
+                  if (decision) plan = await api.post<PlanView>(`${item(selected.sourceId)}/decision`, { status: decision });
+                  return plan;
+                }, decision === "approved" ? "Approved" : decision === "rejected" ? "Rejected" : "Saved as a draft").then((r) => { if (r) setEditing(null); })} />
+            ) : (
+              <>
+                <div className="origin" role="status">
+                  <div className="origin-row"><span className="faint plan-who">
+                    {selected.origin === "agent" && selected.status === "proposed" && !selected.editedAt ? "Proposed by the agent. Nobody has reviewed it." : [ownerNote(selected), selected.editedAt && formatDateTime(selected.editedAt), selected.decidedBy && selected.status !== "draft" && `${selected.status === "approved" ? "Approved" : "Rejected"} by ${selected.decidedBy}`].filter(Boolean).join(" · ")}
+                  </span></div>
+                </div>
+                <div className="plan-refs">
+                  {selected.risk && <span className="chip">risk {selected.risk}</span>}
+                  {selected.result && <span className="chip">{selected.result}</span>}
+                  {reqs(selected.requirements)}
+                </div>
+                {text("Preconditions", selected.preconditions)}
+                {text("Test data", selected.testData)}
+                {selected.steps.length > 0 && <><h4>Steps</h4><ol>{selected.steps.map((st, i) => <li key={i}>{st}</li>)}</ol></>}
+                {text("Acceptance criteria", selected.acceptanceCriteria)}
+                {text("Automation", selected.automation)}
+                <h4>Test cases</h4>
+                {selected.cases.length === 0 ? <p className="faint" style={{ margin: 0 }}>No test case has been made for this plan item yet.</p> : (
+                  <ul data-plan-cases={selected.sourceId}>
+                    {selected.cases.map((c) => <li key={c.id}><Link to={`/p/${pid}/cases?case=${c.id}`} style={{ color: "var(--accent-text)" }}><span className="mono">{c.key}</span> {c.title}</Link> <span className="faint">· {c.status}{c.lastStatus ? `, last run ${c.lastStatus}` : ", not run"}</span></li>)}
+                  </ul>
+                )}
+                <AutomationSuggestions pid={pid} scope={{ kind: "plan_item", auditId: audit.id, sourceId: selected.sourceId }} itemStatus={selected.status} />
+              </>
+            )}
+          </DetailBody>
+        </DetailPane>
+      )}
       {addingGap && <AddGapModal onClose={() => setAddingGap(false)} onAdd={(d) => act(() => api.post<PlanView>(gapBase, d), "Added. It is your draft; an import will not change it.").then((plan) => { if (plan) setAddingGap(false); })} />}
       {adding && <AddItemModal onClose={() => setAdding(false)} onAdd={(d) => act(() => api.post<PlanView>(base, bodyOf(d)), "Added. It is your draft; an import will not change it.").then((plan) => {
         if (!plan) return;
         setAdding(false);
         const known = new Set(items.map((i) => i.sourceId));
         const mine = plan.planItems.find((i) => !known.has(i.sourceId));
-        if (mine) setOpen((o) => new Set(o).add(mine.sourceId));
+        if (mine) setParam("item", mine.sourceId);
       })} />}
-    </>
+    </div>
   );
 }
 

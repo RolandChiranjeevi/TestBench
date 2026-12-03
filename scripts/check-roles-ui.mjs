@@ -479,18 +479,18 @@ for (const who of Object.keys(TABS)) {
 
   // Edit and approve in one go.
   await openRow("UI plan 1");
-  await entry("UI plan 1").getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator("aside.detail-pane").getByRole("button", { name: "Edit", exact: true }).click();
   await page.locator("#pf-title").fill("UI plan 1, my wording");
-  await entry("UI plan 1").getByRole("button", { name: "Approve", exact: true }).click();
+  await page.locator("aside.detail-pane").getByRole("button", { name: "Approve", exact: true }).click();
   check("test plan: edited and approved by Tess", await eventually(async () => { const x = await itemNow("UIP-1"); return x.title === "UI plan 1, my wording" && x.status === "approved" && x.editedBy === "Tess" && x.decidedBy === "Tess"; }));
   check("test plan: the row says Approved and Edited by Tess, not AI proposal", await eventually(async () => { const t = await entry("UI plan 1, my wording").locator(".plan-row").innerText(); return t.includes("Approved") && t.includes("Edited by Tess") && !t.includes("AI proposal"); }));
 
   // Reject and save as draft from the row.
   await openRow("UI plan 2");
-  await entry("UI plan 2").getByRole("button", { name: "Reject", exact: true }).click();
+  await page.locator("aside.detail-pane").getByRole("button", { name: "Reject", exact: true }).click();
   check("test plan: rejected", await eventually(async () => (await itemNow("UIP-2")).status === "rejected"));
   await openRow("UI plan 3");
-  await entry("UI plan 3").getByRole("button", { name: "Save as draft" }).click();
+  await page.locator("aside.detail-pane").getByRole("button", { name: "Save as draft" }).click();
   check("test plan: saved as a draft", await eventually(async () => (await itemNow("UIP-3")).status === "draft"));
 
   // An import of a newer plan changes nothing a person owns: the agent's version waits.
@@ -503,20 +503,20 @@ for (const who of Object.keys(TABS)) {
   await page.reload();
   check("test plan: the rows say an agent update is waiting", await eventually(async () => (await entry("UI plan 1, my wording").locator(".plan-row").innerText()).includes("Agent update waiting")));
   await openRow("UI plan 1, my wording");
-  const banner = entry("UI plan 1, my wording").getByRole("region", { name: "Agent sent a newer version" });
+  const banner = page.locator("aside.detail-pane").getByRole("region", { name: "Agent sent a newer version" });
   check("test plan: the banner shows the diff", await eventually(async () => (await banner.count()) === 1 && (await banner.innerText()).includes("UI plan 1, agent's wording")));
   await banner.getByRole("button", { name: "Ignore" }).click();
   check("test plan: Ignore keeps the person's text and clears the waiting version", await eventually(async () => { const x = await itemNow("UIP-1"); return x.pending === null && x.title === "UI plan 1, my wording"; }));
   await openRow("UI plan 3");
-  await entry("UI plan 3").getByRole("region", { name: "Agent sent a newer version" }).getByRole("button", { name: "Apply" }).click();
+  await page.locator("aside.detail-pane").getByRole("region", { name: "Agent sent a newer version" }).getByRole("button", { name: "Apply" }).click();
   check("test plan: Apply takes the agent's text as a draft", await eventually(async () => { const x = await itemNow("UIP-3"); return x.title === "UI plan 3, agent's wording" && x.status === "draft" && x.pending === null; }));
   check("test plan: the same ignored version is not offered again", await (async () => { await send([planItem(1, { title: "UI plan 1, agent's wording" }), planItem(3, { title: "UI plan 3, agent's wording" }), planItem(4)]); return (await itemNow("UIP-1")).pending === null; })());
 
   // History.
-  await page.getByRole("button", { name: "History" }).click();
+  await page.getByRole("tab", { name: /^History/ }).click();
   const hist = page.getByRole("region", { name: "Plan history" });
   check("test plan: the history says who did what", await eventually(async () => { const t = await hist.innerText(); return t.includes("Approved") && t.includes("by Tess") && t.includes("Agent sent a newer version") && t.includes("Agent import") && t.includes("Applied the agent's version") && t.includes("Ignored the agent's version"); }));
-  await page.getByRole("button", { name: "History" }).click();
+  await page.getByRole("tab", { name: /^Plan items/ }).click();
 
   // A person's own item.
   await page.getByRole("button", { name: "Add item" }).click();
@@ -530,7 +530,7 @@ for (const who of Object.keys(TABS)) {
   // A viewer reads but cannot change.
   const v = await open("viewer", `/p/${A}/test-plan?audit=${auditId}`);
   await v.page.locator(".plan-entry", { hasText: "UI plan 1, my wording" }).locator(".plan-row").click();
-  const ve = v.page.locator(".plan-entry", { hasText: "UI plan 1, my wording" });
+  const ve = v.page.locator("aside.detail-pane");
   check("test plan: a viewer's Edit, Save as draft, Reject and Add item are off", await eventually(async () => (await ve.getByRole("button", { name: "Edit", exact: true }).isDisabled()) && (await ve.getByRole("button", { name: "Save as draft" }).isDisabled()) && (await ve.getByRole("button", { name: "Reject", exact: true }).isDisabled()) && (await v.page.getByRole("button", { name: "Add item" }).isDisabled())));
   await v.close();
   check("test plan: nothing was decided by a viewer or the import", (await planNow()).filter((x) => x.decidedBy).every((x) => x.decidedBy === "Tess"));
@@ -553,7 +553,7 @@ for (const who of Object.keys(TABS)) {
   const gapsNow = async () => (await call("GET", `/api/audits/${auditId}/plan`, undefined, owner)).json.coverageGaps;
   const gapNow = async (id) => (await gapsNow()).find((g) => g.sourceId === id);
 
-  const { page, close } = await open("tester", `/p/${A}/test-plan?audit=${auditId}`);
+  const { page, close } = await open("tester", `/p/${A}/test-plan?audit=${auditId}&tab=gaps`);
   const li = (id) => page.locator(`li[data-gap="${id}"]`);
   check("gaps: what the agent sent is marked AI proposal", await eventually(async () => (await li("UIG-1").innerText()).includes("AI proposal")));
 
@@ -587,10 +587,10 @@ for (const who of Object.keys(TABS)) {
   check("gaps: Keep the gap keeps a gap the agent left out", await eventually(async () => { const g = await gapNow("UIG-2"); return g && g.pending === null; }));
 
   // One history for plan items and gaps.
-  await page.getByRole("button", { name: "History" }).click();
+  await page.getByRole("tab", { name: /^History/ }).click();
   const hist = page.getByRole("region", { name: "Plan history" });
   check("gaps: the history has gaps and plan items, each marked", await eventually(async () => { const t = await hist.innerText(); return t.includes("Gap") && t.includes("Plan item") && t.includes("Approved") && t.includes("by Tess") && t.includes("Agent sent a newer version") && t.includes("Applied the agent's version"); }));
-  await page.getByRole("button", { name: "History" }).click();
+  await page.getByRole("tab", { name: /^Not verified/ }).click();
 
   // A person's own gap.
   await page.getByRole("button", { name: "Add gap" }).click();
@@ -602,7 +602,7 @@ for (const who of Object.keys(TABS)) {
   await close();
 
   // A viewer reads but cannot change.
-  const v = await open("viewer", `/p/${A}/test-plan?audit=${auditId}`);
+  const v = await open("viewer", `/p/${A}/test-plan?audit=${auditId}&tab=gaps`);
   const vli = v.page.locator('li[data-gap="UIG-1"]');
   check("gaps: a viewer's Edit, Reject, Save as draft and Add gap are off", await eventually(async () => (await vli.getByRole("button", { name: "Edit", exact: true }).isDisabled()) && (await vli.getByRole("button", { name: "Reject", exact: true }).isDisabled()) && (await vli.getByRole("button", { name: "Save as draft" }).isDisabled()) && (await v.page.getByRole("button", { name: "Add gap" }).isDisabled())));
   await v.close();
@@ -625,17 +625,17 @@ for (const who of Object.keys(TABS)) {
   const sugOf = async (src) => (await sugs()).find((x) => x.sourceId === src);
 
   const { page, close } = await open("tester", `/p/${A}/test-plan?audit=${auditId}`);
-  const region = (title) => page.locator(".plan-entry", { hasText: title }).getByRole("region", { name: "Automation suggestions" });
+  const region = () => page.locator("aside.detail-pane").getByRole("region", { name: "Automation suggestions" });
   const openRow = async (title) => { await page.locator(".plan-entry", { hasText: title }).locator(".plan-row").click(); };
-  const card = (title) => region(title).locator("[data-suggestion]");
+  const card = (_title) => region().locator("[data-suggestion]");
 
   // An unapproved plan item gets none.
   await openRow("UI auto 5");
-  check("automation: an unapproved plan item says to approve it first, and offers no button", await eventually(async () => (await region("UI auto 5").innerText()).includes("Approve this plan item") && (await region("UI auto 5").getByRole("button", { name: "Suggest automation" }).count()) === 0));
+  check("automation: an unapproved plan item says to approve it first, and offers no button", await eventually(async () => (await region().innerText()).includes("Approve this plan item") && (await region().getByRole("button", { name: "Suggest automation" }).count()) === 0));
 
   // Ask: the rule makes a suggestion, marked as the rule's and not as AI.
   await openRow("UI auto 1");
-  await region("UI auto 1").getByRole("button", { name: "Suggest automation" }).click();
+  await region().getByRole("button", { name: "Suggest automation" }).click();
   check("automation: a suggestion is made, marked Suggested by rule and not AI", await eventually(async () => { const t = await card("UI auto 1").innerText(); return t.includes("Suggested by rule") && !/\bAI\b/.test(t) && t.includes("Open the page 1"); }));
   check("automation: it is the rule's, proposed, and nobody has decided it", await eventually(async () => { const x = await sugOf("UIA-1"); return x && x.origin === "rule" && x.status === "proposed" && x.decidedBy === null && x.editedBy === null; }));
   // Edit and save as a draft.
@@ -661,26 +661,26 @@ for (const who of Object.keys(TABS)) {
 
   // Nothing to make: the message says why.
   await openRow("UI auto 2");
-  await region("UI auto 2").getByRole("button", { name: "Suggest automation" }).click();
-  check("automation: a plan item without steps gets nothing, and says why", await eventually(async () => (await region("UI auto 2").getByRole("status").innerText()).includes("Nothing was generated: the plan item has no steps")));
+  await region().getByRole("button", { name: "Suggest automation" }).click();
+  check("automation: a plan item without steps gets nothing, and says why", await eventually(async () => (await region().getByRole("status").innerText()).includes("Nothing was generated: the plan item has no steps")));
   check("automation: and nothing was stored", (await sugOf("UIA-2")) === undefined);
 
   // Ignore hides it, puts it back, and it is not made again.
   await openRow("UI auto 3");
-  await region("UI auto 3").getByRole("button", { name: "Suggest automation" }).click();
+  await region().getByRole("button", { name: "Suggest automation" }).click();
   await eventually(async () => (await card("UI auto 3").count()) === 1);
   await card("UI auto 3").getByRole("button", { name: "Ignore" }).click();
-  check("automation: Ignore hides the suggestion and says how many are ignored", await eventually(async () => (await card("UI auto 3").count()) === 0 && (await region("UI auto 3").getByRole("button", { name: /Show 1 ignored/ }).count()) === 1));
+  check("automation: Ignore hides the suggestion and says how many are ignored", await eventually(async () => (await card("UI auto 3").count()) === 0 && (await region().getByRole("button", { name: /Show 1 ignored/ }).count()) === 1));
   check("automation: it is ignored, not rejected", (await sugOf("UIA-3")).status === "ignored");
-  await region("UI auto 3").getByRole("button", { name: "Suggest automation" }).click();
-  check("automation: asking again does not make an ignored one again", await eventually(async () => (await region("UI auto 3").getByRole("status").innerText()).includes("you ignored it") && (await sugs()).filter((x) => x.sourceId === "UIA-3").length === 1));
-  await region("UI auto 3").getByRole("button", { name: /Show 1 ignored/ }).click();
+  await region().getByRole("button", { name: "Suggest automation" }).click();
+  check("automation: asking again does not make an ignored one again", await eventually(async () => (await region().getByRole("status").innerText()).includes("you ignored it") && (await sugs()).filter((x) => x.sourceId === "UIA-3").length === 1));
+  await region().getByRole("button", { name: /Show 1 ignored/ }).click();
   await card("UI auto 3").getByRole("button", { name: "Put back" }).click();
   check("automation: Put back returns it to Suggested", await eventually(async () => (await sugOf("UIA-3")).status === "proposed"));
 
   // Reject is a decision that stays.
   await openRow("UI auto 4");
-  await region("UI auto 4").getByRole("button", { name: "Suggest automation" }).click();
+  await region().getByRole("button", { name: "Suggest automation" }).click();
   await eventually(async () => (await card("UI auto 4").count()) === 1);
   await card("UI auto 4").getByRole("button", { name: "Reject", exact: true }).click();
   check("automation: rejected by Tess", await eventually(async () => { const x = await sugOf("UIA-4"); return x.status === "rejected" && x.decidedBy === "Tess"; }));
@@ -690,17 +690,17 @@ for (const who of Object.keys(TABS)) {
   // A viewer reads but cannot change.
   const v = await open("viewer", `/p/${A}/test-plan?audit=${auditId}`);
   await v.page.locator(".plan-entry", { hasText: "UI auto 1" }).locator(".plan-row").click();
-  const vcard = v.page.locator(".plan-entry", { hasText: "UI auto 1" }).locator("[data-suggestion]");
+  const vcard = v.page.locator("aside.detail-pane").locator("[data-suggestion]");
   check("automation: a viewer sees the suggestion but its Edit, Reject and Ignore are off", await eventually(async () => (await vcard.getByRole("button", { name: "Edit", exact: true }).isDisabled()) && (await vcard.getByRole("button", { name: "Reject", exact: true }).isDisabled()) && (await vcard.getByRole("button", { name: "Ignore" }).isDisabled())));
   await v.page.locator(".plan-entry", { hasText: "UI auto 2" }).locator(".plan-row").click();
-  check("automation: and a viewer's Suggest automation is off", await eventually(async () => await v.page.locator(".plan-entry", { hasText: "UI auto 2" }).getByRole("button", { name: "Suggest automation" }).isDisabled()));
+  check("automation: and a viewer's Suggest automation is off", await eventually(async () => await v.page.locator("aside.detail-pane").getByRole("button", { name: "Suggest automation" }).isDisabled()));
   await v.close();
   check("automation: nothing was decided by a viewer or the rule", (await sugs()).filter((x) => x.decidedBy).every((x) => x.decidedBy === "Tess"));
 
   // A Playwright spec for an approved plan item: suggested, edited, approved, applied, and only then downloadable.
   const specOf = async () => (await sugs()).find((x) => x.sourceId === "UIA-6" && x.isSpec);
   const sp = await open("tester", `/p/${A}/test-plan?audit=${auditId}`);
-  const sregion = sp.page.locator(".plan-entry", { hasText: "UI auto 6" }).getByRole("region", { name: "Automation suggestions" });
+  const sregion = sp.page.locator("aside.detail-pane").getByRole("region", { name: "Automation suggestions" });
   const scard = sregion.locator("[data-suggestion]");
   await sp.page.locator(".plan-entry", { hasText: "UI auto 6" }).locator(".plan-row").click();
   await sregion.getByRole("button", { name: "Suggest Playwright spec" }).click();
@@ -725,7 +725,7 @@ for (const who of Object.keys(TABS)) {
   await sp.close();
 
   const sv = await open("viewer", `/p/${A}/test-plan?audit=${auditId}`);
-  const vsr = sv.page.locator(".plan-entry", { hasText: "UI auto 6" }).getByRole("region", { name: "Automation suggestions" });
+  const vsr = sv.page.locator("aside.detail-pane").getByRole("region", { name: "Automation suggestions" });
   await sv.page.locator(".plan-entry", { hasText: "UI auto 6" }).locator(".plan-row").click();
   check("spec: a viewer sees it and can download it, but Suggest, Edit and Reject are off", await eventually(async () => (await vsr.getByRole("link", { name: /Download/ }).count()) === 1 && (await vsr.getByRole("button", { name: "Suggest Playwright spec" }).isDisabled()) && (await vsr.getByRole("button", { name: "Edit", exact: true }).isDisabled()) && (await vsr.getByRole("button", { name: "Reject", exact: true }).isDisabled())));
   await sv.close();
@@ -1108,7 +1108,7 @@ for (const who of Object.keys(TABS)) {
     (await dk.page.locator(`[data-plan-item="${dp.sourceId}"]`).count()) === 1 && (await dk.page.locator(`[data-plan-item="${dp.sourceId}"] a`).getAttribute("href")) === `/p/${A}/test-plan?audit=${dp.auditId}`));
   await dk.close();
   const dl = await open("viewer", `/p/${A}/test-plan?audit=${dp.auditId}`);
-  check("delivery: the plan item says how many test cases it has, and lists them when opened", await eventually(async () => (await dl.page.getByText("1 test case", { exact: true }).count()) >= 1));
+  check("delivery: the plan item says how far it has come (1 draft case), and lists the case when opened", await eventually(async () => (await dl.page.getByText("1 draft", { exact: true }).count()) >= 1));
   await dl.page.getByRole("button", { name: /Delivery check: a visitor can sign in/ }).click();
   check("delivery: the opened plan item links its test case", await eventually(async () => (await dl.page.locator(`[data-plan-cases="${dp.sourceId}"] a`).getAttribute("href")) === `/p/${A}/cases?case=${dc.id}`));
   await dl.close();
