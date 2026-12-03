@@ -9,6 +9,7 @@ import { DetailBody, DetailHeader } from "../components/DetailPane";
 import { EditScope, useCan } from "../components/Access";
 import { AGENT_PROPOSED_TAG, isUnreviewedAgentDraft } from "../casePick";
 import { AutomationSuggestions } from "./AutomationSuggestions";
+import { AutomatedTestSteps } from "../components/TestSteps";
 
 interface DraftStep { uid: string; id?: number; action: string; expected: string }
 interface Draft {
@@ -372,16 +373,21 @@ export function CaseEditor({ caseId, suites, onClose, onDeleted, onDuplicated }:
           {data.automated.length === 0 ? (
             <div className="muted" style={{ fontSize: "var(--fs-md)" }}>
               Not automated. Put <code className="inline">@{data.project_key}-{data.number}</code> in a test title, or link a test from{" "}
-              <Link to={`/p/${pid}/automated`} style={{ color: "var(--accent-text)" }}>Automated tests</Link>.
+              <Link to={`/p/${pid}/cases?view=tests`} style={{ color: "var(--accent-text)" }}>Tests without a case</Link>.
             </div>
           ) : (
             <div className="card">
               {data.automated.map((a) => (
-                <div key={a.id} className="row" style={{ padding: "8px 12px", borderBottom: "1px solid var(--border)" }}>
-                  <StatusIcon status={a.last_status} />
-                  <Link className="truncate grow" to={`/p/${pid}/automated?q=${encodeURIComponent(a.title)}`} title={`${a.full_name}: show in Automated tests`}>{a.title}</Link>
-                  <span className="faint truncate mono" style={{ maxWidth: 180 }}>{a.file}</span>
-                  <FrameworkBadge framework={a.framework} />
+                <div key={a.id} style={{ borderBottom: "1px solid var(--border)" }}>
+                  <div className="row" style={{ padding: "8px 12px" }}>
+                    <StatusIcon status={a.last_status} />
+                    <span className="truncate grow" title={a.full_name}>{a.title}</span>
+                    <span className="faint truncate mono" style={{ maxWidth: 220 }} title="The spec file">{a.file}</span>
+                  </div>
+                  <details style={{ padding: "0 12px 8px 36px" }}>
+                    <summary className="muted" style={{ cursor: "pointer", fontSize: "var(--fs-md)" }}>Steps</summary>
+                    <div style={{ marginTop: 6 }}><AutomatedTestSteps testId={a.id} /></div>
+                  </details>
                 </div>
               ))}
             </div>

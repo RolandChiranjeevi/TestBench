@@ -69,7 +69,7 @@ export async function discoverPages(base) {
     ["Runs, suites", `/p/${pid}/runs?kind=suites`],
     ...(manualRun ? [["Manual run", `/p/${pid}/runs/${manualRun.id}`]] : []),
     ...(autoRun ? [["Automated run", `/p/${pid}/runs/${autoRun.id}`]] : []),
-    ["Automated tests", `/p/${pid}/automated`],
+    ["Tests without a case", `/p/${pid}/cases?view=tests`],
     ["Bug reports", `/p/${pid}/bugs`],
     ...(bugs.items?.[0] ? [["Bug report open", `/p/${pid}/bugs?bug=${bugs.items[0].id}`]] : []),
     ["Observations", `/p/${pid}/observations`],

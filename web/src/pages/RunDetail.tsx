@@ -742,7 +742,7 @@ function AutomatedRun({ run }: { run: RunDetail }) {
         {unlinked > 0 && (
           <div className="row muted" style={{ padding: "16px 20px", fontSize: "var(--fs-md)" }}>
             <Bot size={13} /> {unlinked} {unlinked === 1 ? "test isn't" : "tests aren't"} linked to a case.
-            <Link to={`/p/${pid}/automated?filter=unlinked`} style={{ color: "var(--accent-text)" }}>Link them</Link>
+            <Link to={`/p/${pid}/cases?view=tests`} style={{ color: "var(--accent-text)" }}>Link them</Link>
           </div>
         )}
       </div>

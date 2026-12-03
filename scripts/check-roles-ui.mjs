@@ -121,7 +121,7 @@ for (const who of Object.keys(TABS)) {
     (await page.getByRole("button", { name: "Import audit package" }).isEnabled()) && (await page.getByRole("button", { name: "Import requirements" }).isEnabled())));
   await page.getByRole("button", { name: "Import requirements" }).click();
   check("imports: Import requirements opens its dialog", await eventually(async () => (await page.getByRole("dialog").count()) === 1 && (await page.getByRole("dialog").innerText()).includes("Import requirements")));
-  for (const [where, name] of [["runs", "Import results"], ["automated", "Import results"], ["bugs", "Import audit package"], ["requirements", /^Import/]]) {
+  for (const [where, name] of [["runs", "Import results"], ["cases?view=tests", "Import results"], ["bugs", "Import audit package"], ["requirements", /^Import/]]) {
     await page.goto(`${BASE}/p/${A}/${where}`);
     await page.locator("main h1").first().waitFor({ timeout: 10_000 });
     check(`imports: ${where} has no import button of its own`, (await page.getByRole("button", { name }).count()) === 0);
