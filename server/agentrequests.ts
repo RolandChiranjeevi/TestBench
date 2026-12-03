@@ -127,13 +127,17 @@ export function repoKey(input: string): string | null {
   return REPO_RX.test(key) && !parts.some((x) => x === "." || x === "..") ? key : null;
 }
 export const BRANCH_RX = /^(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\.lock$)(?!.*[/.]$)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
-export function cleanCodeSource(repo: unknown, branch: unknown): { repo: string; branch: string } {
+/** What a code-discover may put in git: Playwright specs in the project's test repository, as for a discover (spec_git.py). A preselection for the agent's one confirmation, never a permission. */
+export type CodeGitMode = (typeof REQUEST_OPTIONS.gitModes)[number];
+const gitModeOf = (v: unknown): CodeGitMode => ((REQUEST_OPTIONS.gitModes as readonly unknown[]).includes(v) ? (v as CodeGitMode) : "off");
+export function cleanCodeSource(repo: unknown, branch: unknown, gitMode?: unknown): { repo: string; branch: string; gitMode: CodeGitMode } {
   const r = typeof repo === "string" && repo.length <= 300 ? repoKey(repo) : null;
   const b = typeof branch === "string" ? branch.trim() : "";
   if (typeof repo === "string" && /^https?:\/\/[^/]*@/i.test(repo.trim())) throw bad("The repository address cannot hold a user name or password. The agent reads a local clone");
   if (!r) throw bad("A code-discover needs the repository address, for example https://github.com/owner/name, github.com/owner/name.git or git@github.com:owner/name.git");
   if (!BRANCH_RX.test(b)) throw bad("A code-discover needs a branch name, for example main or feature/login (letters, digits, '.', '_', '-' and '/')");
-  return { repo: r, branch: b };
+  if (gitMode != null && !(REQUEST_OPTIONS.gitModes as readonly unknown[]).includes(gitMode)) throw bad(`gitMode must be one of ${REQUEST_OPTIONS.gitModes.join(", ")}`);
+  return { repo: r, branch: b, gitMode: gitModeOf(gitMode) };
 }
 
 /** Choices that widen what an agent may do: acting on the target, or pushing and opening a pull request. With accounts on, only an admin of the project can ask for them. */
@@ -187,16 +191,16 @@ export function viewOf(r: Row, withCases = true) {
   let caseCount = r.case_count ?? 0;
   let options: RequestOptions | null = null;
   let loadOptions: LoadOptions | null = null;
-  let code: { repo: string; branch: string } | null = null;
+  let code: { repo: string; branch: string; gitMode: CodeGitMode } | null = null;
   try {
     // A run request in a list is not parsed at all: its payload can be large, and the list only needs the count.
     if (withCases || r.kind !== "run") {
-      const p = JSON.parse(r.payload) as { tests?: RerunTest[]; cases?: RunCase[]; options?: unknown; loadOptions?: unknown; code?: { repo?: unknown; branch?: unknown } };
+      const p = JSON.parse(r.payload) as { tests?: RerunTest[]; cases?: RunCase[]; options?: unknown; loadOptions?: unknown; code?: { repo?: unknown; branch?: unknown; gitMode?: unknown } };
       tests = p.tests ?? [];
       // Only a discover has options. One made before options existed has none stored, and reads as the defaults.
       if (r.kind === "discover") options = cleanOptions(p.options);
       if (r.kind === "loadtest") loadOptions = cleanLoadOptions(p.loadOptions);
-      if (r.kind === "code-discover" && typeof p.code?.repo === "string" && typeof p.code?.branch === "string") code = { repo: p.code.repo, branch: p.code.branch };
+      if (r.kind === "code-discover" && typeof p.code?.repo === "string" && typeof p.code?.branch === "string") code = { repo: p.code.repo, branch: p.code.branch, gitMode: gitModeOf(p.code.gitMode) }; // one made before gitMode existed reads as off
       if (r.case_count == null) caseCount = p.cases?.length ?? 0;
       if (withCases) cases = p.cases ?? [];
     }
@@ -315,7 +319,7 @@ export function agentRequestOfRun(runId: number): { id: number; status: RequestS
   return { ...rest, progress: runProgress(runId), ...(reportRunId ? { reportRunId } : {}) };
 }
 
-export interface NewRequest { kind: unknown; targetUrl?: unknown; environment?: unknown; name?: unknown; note?: unknown; runId?: unknown; caseIds?: unknown; title?: unknown; templateId?: unknown; options?: unknown; loadOptions?: unknown; repo?: unknown; branch?: unknown }
+export interface NewRequest { kind: unknown; targetUrl?: unknown; environment?: unknown; name?: unknown; note?: unknown; runId?: unknown; caseIds?: unknown; title?: unknown; templateId?: unknown; options?: unknown; loadOptions?: unknown; repo?: unknown; branch?: unknown; gitMode?: unknown }
 
 /**
  * The test cases of a run request, as they are now: the text a person wrote (title, description, preconditions, steps), the names of the automated tests linked to the case and of
@@ -382,8 +386,8 @@ export function createRequest(projectId: number, input: NewRequest, by: { name: 
   let tests: RerunTest[] = [];
   let options: RequestOptions | null = null;
   let loadOptions: LoadOptions | null = null;
-  let code: { repo: string; branch: string } | null = null;
-  if (kind !== "code-discover" && (input.repo != null || input.branch != null)) throw bad("A repository and branch are only for a code-discover request");
+  let code: { repo: string; branch: string; gitMode: CodeGitMode } | null = null;
+  if (kind !== "code-discover" && (input.repo != null || input.branch != null || input.gitMode != null)) throw bad("A repository, branch and gitMode are only for a code-discover request");
   if (kind !== "loadtest" && input.loadOptions !== undefined && input.loadOptions !== null) throw bad("loadOptions are only for a loadtest request");
   if (kind !== "discover" && input.options !== undefined && input.options !== null) throw bad("Options are only for a discover request, so far");
   if (kind === "discover") {
@@ -399,7 +403,7 @@ export function createRequest(projectId: number, input: NewRequest, by: { name: 
   } else if (kind === "code-discover") {
     // Source code and the secrets the scan may find are sensitive, so only an admin of the project asks for it. The agent reads, never runs or writes.
     if (by.mayWiden === false) throw new AuditError(403, "Only an admin of the project can ask an agent to read a repository");
-    code = cleanCodeSource(input.repo, input.branch);
+    code = cleanCodeSource(input.repo, input.branch, input.gitMode);
   } else if (kind === "run") {
     // The address is where the agent runs the cases; the run is made together with the request, in one transaction, so there is never a request without its run.
     targetUrl = cleanTargetUrl(input.targetUrl);

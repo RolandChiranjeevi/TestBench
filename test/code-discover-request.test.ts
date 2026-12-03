@@ -28,9 +28,9 @@ describe("asking for a code-discover", () => {
     const p = makeProject(key());
     const r = ask(p.id);
     assert.equal(r.kind, "code-discover");
-    assert.deepEqual(r.code, { repo: "github.com/acme/shop-web", branch: "feature/login" });
+    assert.deepEqual(r.code, { repo: "github.com/acme/shop-web", branch: "feature/login", gitMode: "off" });
     assert.equal(r.targetUrl, "");
-    assert.deepEqual(listRequests(p.id).find((x) => x.id === r.id)?.code, { repo: "github.com/acme/shop-web", branch: "feature/login" });
+    assert.deepEqual(listRequests(p.id).find((x) => x.id === r.id)?.code, { repo: "github.com/acme/shop-web", branch: "feature/login", gitMode: "off" });
     refused(() => createRequest(p.id, { kind: "code-discover", repo: "https://github.com/acme/shop-web", branch: "main" }, tester), 403, /Only an admin/);
   });
 
@@ -50,6 +50,20 @@ describe("asking for a code-discover", () => {
     }
     for (const branch of ["", "-x", "/main", "a..b", "a//b", "a.lock", "a/", "a.", "a b", "a;rm", "a@{1}", "x".repeat(201), null]) refused(() => ask(p.id, undefined, branch), 400, /branch name/);
     for (const branch of ["main", "feature/login", "release-1.2", "user_x/fix.3"]) assert.equal(ask(p.id, undefined, branch).code?.branch, branch);
+  });
+
+  it("carries the git mode the person chose for spec files, off unless chosen, and only one of off, local and pr", () => {
+    const p = makeProject(key());
+    for (const gitMode of ["off", "local", "pr"]) {
+      const r = createRequest(p.id, { kind: "code-discover", repo: "https://github.com/acme/shop-web", branch: "main", gitMode }, admin);
+      assert.equal(r.code?.gitMode, gitMode);
+      assert.equal(listRequests(p.id).find((x) => x.id === r.id)?.code?.gitMode, gitMode);
+    }
+    for (const gitMode of ["push", "", 1, "PR"]) refused(() => createRequest(p.id, { kind: "code-discover", repo: "https://github.com/acme/shop-web", branch: "main", gitMode }, admin), 400, /gitMode must be one of/);
+    refused(() => createRequest(p.id, { kind: "discover", targetUrl: "http://localhost:3000/", gitMode: "local" }, admin), 400, /only for a code-discover/);
+    const old = createRequest(p.id, { kind: "code-discover", repo: "https://github.com/acme/shop-web", branch: "main" }, admin);
+    db.prepare("UPDATE agent_requests SET payload = ? WHERE id = ?").run(JSON.stringify({ tests: [], code: { repo: "github.com/acme/shop-web", branch: "main" } }), old.id);
+    assert.equal(listRequests(p.id).find((x) => x.id === old.id)?.code?.gitMode, "off", "one made before the choice existed reads as off");
   });
 
   it("keeps a repository and branch to a code-discover", () => {
