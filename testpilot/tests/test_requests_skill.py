@@ -1482,7 +1482,7 @@ class PluginTests(unittest.TestCase):
     def test_the_manifest_names_the_plugin_and_skills_that_exist(self):
         m = json.loads(self.MANIFEST.read_text())
         self.assertEqual(m["name"], "testpilot")
-        self.assertEqual({Path(p).name for p in m["skills"]}, {"testpilot-requests", "testpilot-request-discover", "testpilot-request-loadtest"})
+        self.assertEqual({Path(p).name for p in m["skills"]}, {"testpilot-requests", "testpilot-request-discover", "testpilot-request-loadtest", "testpilot-request-code-discover"})
         for p in m["skills"]:
             self.assertTrue((ROOT / p / "SKILL.md").is_file(), p)
 
