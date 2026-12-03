@@ -91,7 +91,7 @@ export const ACCESS: Record<string, Need> = {
   "DELETE /api/attachments/:id": t("attachment"),
   // automated tests
   "GET /api/projects/:id/automated": v(), "GET /api/projects/:id/automated/link-suggestions": v(), "POST /api/projects/:id/automated/relink": t(), "POST /api/projects/:id/automated/suggest-links": t(),
-  "PATCH /api/automated/:id": t("automated"), "POST /api/link-suggestions/dismiss": t("automated", "testId"),
+  "GET /api/automated/:id/steps": v("automated"), "PATCH /api/automated/:id": t("automated"), "POST /api/link-suggestions/dismiss": t("automated", "testId"),
   // milestones and their checklists
   "GET /api/projects/:id/milestones": v(), "POST /api/projects/:id/milestones": t(), "PATCH /api/milestones/:id": t("milestone"), "DELETE /api/milestones/:id": a("milestone"),
   "GET /api/milestones/:id/report": v("milestone"), "GET /api/milestones/:id/report.html": v("milestone"), "GET /api/milestones/:id/report.pdf": v("milestone"),

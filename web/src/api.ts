@@ -114,7 +114,11 @@ export interface SourceLocation { file: string; line: number; column: number }
 export interface AttemptDetail {
   retry: number; status: string; durationMs: number | null; startTime: string | null;
   errors: { message: string; location?: SourceLocation }[]; stdout: string; stderr: string;
+  steps?: TestStep[];
 }
+/** A step a test named itself with test.step. */
+export interface TestStep { title: string; durationMs: number | null; failed?: boolean; steps?: TestStep[] }
+export interface AutomatedSteps { steps: TestStep[]; runId: number | null; caseSteps: { action: string; expected: string }[] }
 export interface EvidenceFile { id: number; filename: string; stored_name: string; mime: string; attempt: number | null; label: string | null }
 /** Everything known about one automated result: attempts, evidence files and how the same test did in earlier runs. */
 export interface AutomatedResultDetail {

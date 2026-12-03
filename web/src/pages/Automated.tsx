@@ -1,12 +1,13 @@
-import { useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Link2, Search, Sparkles } from "lucide-react";
+import { Bot, ChevronRight, Link2, Search, Sparkles } from "lucide-react";
 import { api, formatDuration, timeAgo, type AutomatedTest, type CaseSummary, type Project } from "../api";
 import { Empty, StatusIcon, useToast, ListSkeleton } from "../components/ui";
 import { Button } from "../components/Button";
 import { useCan } from "../components/Access";
 import { ImportHint } from "../importLink";
+import { AutomatedTestSteps } from "../components/TestSteps";
 
 type Filter = "all" | "unlinked" | "failing" | "flaky";
 
@@ -18,6 +19,7 @@ export function AutomatedPage() {
   const [params, setParams] = useSearchParams();
   const filter = (params.get("filter") as Filter) || "all";
   const [search, setSearch] = useState(params.get("q") ?? "");
+  const [open, setOpen] = useState<number | null>(null);
 
   const { data: projects } = useQuery({ queryKey: ["projects"], queryFn: () => api.get<Project[]>("/api/projects") });
   const key = projects?.find((p) => p.id === Number(pid))?.key;
@@ -106,6 +108,7 @@ export function AutomatedPage() {
             <thead>
               <tr>
                 <th style={{ width: 28 }} />
+                <th style={{ width: 28 }} />
                 <th>Test</th>
                 <th>Spec file</th>
                 <th style={{ width: 280 }}>Linked case</th>
@@ -116,8 +119,14 @@ export function AutomatedPage() {
             </thead>
             <tbody>
               {visible.map((t) => (
-                <tr key={t.id}>
+                <Fragment key={t.id}>
+                <tr>
                   <td><StatusIcon status={t.last_status} /></td>
+                  <td>
+                    <button className="btn ghost icon" aria-expanded={open === t.id} aria-label={`Steps of ${t.title}`} title="Show the steps" onClick={() => setOpen(open === t.id ? null : t.id)}>
+                      <ChevronRight size={14} style={{ transform: open === t.id ? "rotate(90deg)" : undefined, transition: "transform .12s" }} />
+                    </button>
+                  </td>
                   <td style={{ maxWidth: 420 }}>
                     <div className="truncate" title={t.full_name}>{t.title}</div>
                     {t.suite_path && <div className="faint truncate" style={{ fontSize: "var(--fs-sm)" }}>{t.suite_path}</div>}
@@ -149,6 +158,13 @@ export function AutomatedPage() {
                   <td className="tabular muted" style={{ textAlign: "right" }}>{formatDuration(t.avg_duration_ms)}</td>
                   <td className="muted" style={{ textAlign: "right" }}>{timeAgo(t.last_seen)}</td>
                 </tr>
+                {open === t.id && (
+                  <tr>
+                    <td />
+                    <td colSpan={8} style={{ padding: "8px 12px 14px" }}><AutomatedTestSteps testId={t.id} /></td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
