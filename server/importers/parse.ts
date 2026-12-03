@@ -5,6 +5,9 @@ export type TestStatus = "passed" | "failed" | "skipped";
 
 export interface SourceLocation { file: string; line: number; column: number }
 
+/** A step the test named itself, with test.step("..."). The JSON report holds only these, not clicks or expects. */
+export interface StepDetail { title: string; durationMs: number | null; failed?: true; steps?: StepDetail[] }
+
 /** One try of a test. Playwright retries produce several attempts per test. */
 export interface AttemptDetail {
   retry: number;
@@ -14,6 +17,8 @@ export interface AttemptDetail {
   errors: { message: string; location?: SourceLocation }[];
   stdout: string;
   stderr: string;
+  /** Only when the test used test.step. */
+  steps?: StepDetail[];
 }
 
 /** Extra Playwright information shown when a test is expanded. */
@@ -77,16 +82,36 @@ export function isPlaywrightJson(v: unknown): boolean {
 // ---------- Playwright JSON reporter ----------
 
 interface PwError { message?: string; location?: SourceLocation }
+interface PwStep { title?: string; duration?: number; error?: PwError; steps?: PwStep[] }
 interface PwResult {
   status: string; duration: number; retry: number; startTime?: string; error?: PwError; errors?: PwError[];
   stdout?: { text?: string; buffer?: string }[]; stderr?: { text?: string; buffer?: string }[];
   attachments?: { name: string; contentType: string; path?: string }[];
+  steps?: PwStep[];
 }
 interface PwTest { projectName?: string; status: string; results: PwResult[]; annotations?: { type: string; description?: string }[] }
 interface PwSpec { title: string; file: string; line?: number; column?: number; tags?: string[]; tests: PwTest[] }
 interface PwSuite { title: string; file?: string; specs?: PwSpec[]; suites?: PwSuite[] }
 
 const ATTACHMENT_LIMIT_PER_TEST = 20;
+const STEP_LIMITS = { count: 60, depth: 3, title: 200 };
+
+/** The steps of one attempt, cut to the limits so that a report cannot make a row huge. */
+function readSteps(list: PwStep[] | undefined): StepDetail[] {
+  let left = STEP_LIMITS.count;
+  const walkSteps = (steps: PwStep[] | undefined, depth: number): StepDetail[] => {
+    const out: StepDetail[] = [];
+    for (const s of steps ?? []) {
+      const title = clean(s.title).slice(0, STEP_LIMITS.title);
+      if (!title || left <= 0) continue;
+      left--;
+      const inner = depth < STEP_LIMITS.depth ? walkSteps(s.steps, depth + 1) : [];
+      out.push({ title, durationMs: typeof s.duration === "number" ? s.duration : null, ...(s.error ? { failed: true as const } : {}), ...(inner.length ? { steps: inner } : {}) });
+    }
+    return out;
+  };
+  return walkSteps(list, 1);
+}
 
 function parsePlaywrightJson(json: { suites?: PwSuite[]; stats?: { startTime?: string }; config?: { rootDir?: string } }): ParsedReport {
   if (!isPlaywrightJson(json)) throw new Error("JSON file is not a Playwright JSON report");
@@ -131,6 +156,7 @@ function parsePlaywrightJson(json: { suites?: PwSuite[]; stats?: { startTime?: s
               errors: (r.errors?.length ? r.errors : r.error ? [r.error] : []).map((e) => ({ message: clean(e.message), location: relLoc(e.location) })).filter((e) => e.message),
               stdout: clean(text(r.stdout)),
               stderr: clean(text(r.stderr)),
+              ...(r.steps?.length ? (() => { const st = readSteps(r.steps); return st.length ? { steps: st } : {}; })() : {}),
             })),
             annotations: (t.annotations ?? []).filter((a) => a.type !== "skip").map((a) => ({ type: a.type, description: a.description })),
             location: spec.line ? { file: rel(spec.file ?? f), line: spec.line, column: spec.column ?? 0 } : undefined,

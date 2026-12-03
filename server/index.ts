@@ -867,6 +867,21 @@ app.get("/api/projects/:id/automated", (req) =>
     .all(idParam(req)),
 );
 
+// The steps of an automated test, as the test named them (test.step) in its latest result that had any. A test without such steps shows the steps of the case it is linked to, if any.
+app.get("/api/automated/:id/steps", (req) => {
+  const id = idParam(req);
+  const t = must(db.prepare("SELECT id, case_id FROM automated_tests WHERE id = ?").get(id) as { id: number; case_id: number | null } | undefined, "Automated test");
+  let steps: unknown[] = [];
+  let runId: number | null = null;
+  for (const r of db.prepare("SELECT run_id, detail FROM results WHERE automated_test_id = ? AND detail IS NOT NULL ORDER BY id DESC LIMIT 20").all(id) as { run_id: number; detail: string }[]) {
+    const attempts = parseJson<{ attempts?: { steps?: unknown[] }[] }>(r.detail, {}).attempts ?? [];
+    const found = [...attempts].reverse().find((a) => a.steps?.length)?.steps;
+    if (found) { steps = found; runId = r.run_id; break; }
+  }
+  const caseSteps = !steps.length && t.case_id ? db.prepare("SELECT action, expected FROM case_steps WHERE case_id = ? ORDER BY position").all(t.case_id) : [];
+  return { steps, runId, caseSteps };
+});
+
 // ---- Optional AI link suggestions: on only when TYPESAFE_API_KEY is set ----
 app.get("/api/features", () => ({ linkSuggestions: !!typesafeConfig() }));
 

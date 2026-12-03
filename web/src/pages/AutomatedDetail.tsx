@@ -6,6 +6,7 @@ import { api, formatDateTime, formatDuration, type AutomatedResultDetail, type E
 import { StatusIcon } from "../components/ui";
 import { AutomatedBugReportModal, jiraLabel, jiraUrl } from "./BugReport";
 import { Button, buttonClass } from "../components/Button";
+import { TestStepList } from "../components/TestSteps";
 
 const fileUrl = (f: EvidenceFile) => `/uploads/${f.stored_name}`;
 /** Playwright's trace viewer is served by this app, so the trace never leaves the machine. */
@@ -96,6 +97,13 @@ export function AutomatedDetail({ resultId }: { resultId: number }) {
           ))}
         </div>
       )}
+
+      {attempt?.steps?.length ? (
+        <div className="col" style={{ gap: 6 }}>
+          <span className="section-label" style={{ margin: 0 }}>Steps</span>
+          <TestStepList steps={attempt.steps} />
+        </div>
+      ) : null}
 
       {attempt?.errors.length ? (
         attempt.errors.map((e, i) => (
