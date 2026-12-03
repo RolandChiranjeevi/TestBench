@@ -17,7 +17,7 @@ const call = (method: "GET" | "PATCH" | "POST", url: string, o: { cookie?: strin
   app.inject({ method, url, remoteAddress: HOME, headers: { "x-testbench": "1", ...(o.cookie ? { cookie: o.cookie } : {}) }, payload: o.body as object | undefined });
 
 type Row = { action: string; userId: number | null; actor: string; projectId: number | null; target: number | null; detail: string };
-const ACTIONS = ["case.status_changed", "project.created", "proposal.accepted", "proposal.case_created", "proposal.rejected", "proposal.restored", "run.finished", "run.reopened"];
+const ACTIONS = ["case.status_changed", "project.created", "proposal.accepted", "proposal.rejected", "proposal.restored", "run.finished", "run.reopened"];
 /** The decision entries in the audit log, newest first. */
 const rows = (): Row[] =>
   db.prepare(`SELECT action, actor_user_id AS userId, actor_label AS actor, project_id AS projectId, target_user_id AS target, detail FROM audit_log WHERE action IN (${ACTIONS.map(() => "?").join(",")}) ORDER BY id DESC`).all(...ACTIONS) as Row[];
@@ -38,8 +38,7 @@ const makeCase = async (pid: number, status: "draft" | "ready" | "deprecated", c
 };
 let bn = 0;
 const bug = (pid: number) => (db.prepare("INSERT INTO bug_reports (project_id, origin_audit_id, source_id, title) VALUES (?, 'a1', ?, 'A bug') RETURNING id").get(pid, `B-${++bn}`) as { id: number }).id;
-const manual = (pid: number) => (db.prepare("INSERT INTO manual_tests (project_id, origin_audit_id, source_id, title, agent_priority, category) VALUES (?, 'a1', ?, 'A manual test', 'medium', 'functional') RETURNING id").get(pid, `M-${++bn}`) as { id: number }).id;
-const review = (kind: "bug-reports" | "manual-tests", id: number, status: string, cookie?: string) => call("POST", `/api/${kind}/${id}/review`, { cookie, body: { status } });
+const review = (kind: "bug-reports", id: number, status: string, cookie?: string) => call("POST", `/api/${kind}/${id}/review`, { cookie, body: { status } });
 
 describe("with no accounts: a decision is written once, and only when it changes something", () => {
   let p: { id: number; key: string };
@@ -109,37 +108,6 @@ describe("with no accounts: a decision is written once, and only when it changes
     assert.equal(count(), before + 4, "an unknown proposal writes nothing");
   });
 
-  it("a manual test suggestion: accepted, rejected and restored are written, and adding it to the project names the test case it became", async () => {
-    const one = manual(p.id);
-    const before = count();
-    assert.equal((await review("manual-tests", one, "rejected")).statusCode, 200);
-    assert.deepEqual([rows()[0].action, rows()[0].projectId, detail(rows()[0])], ["proposal.rejected", p.id, { kind: "manual_test", proposal: one, from: "proposed", to: "rejected" }]);
-    assert.equal((await review("manual-tests", one, "proposed")).statusCode, 200);
-    assert.equal(rows()[0].action, "proposal.restored");
-    const two = manual(p.id);
-    const res = await call("POST", `/api/manual-tests/${two}/add-to-project`, { body: {} });
-    assert.equal(res.statusCode, 200, res.body);
-    const key = res.json().case.key as string;
-    assert.match(key, new RegExp(`^${p.key}-\\d+$`));
-    assert.deepEqual([rows()[0].action, detail(rows()[0])], ["proposal.accepted", { kind: "manual_test", proposal: two, from: "proposed", to: "accepted", case: key }]);
-    assert.equal(count(), before + 3);
-    assert.equal((await call("POST", `/api/manual-tests/${two}/add-to-project`, { body: {} })).statusCode, 409, "already a test case");
-    assert.equal(count(), before + 3, "a refused request writes nothing");
-  });
-
-  it("the second step of the two-step way (an accepted suggestion made a test case) is written with the case it became", async () => {
-    const one = manual(p.id);
-    assert.equal((await call("POST", `/api/manual-tests/${one}/create-case`, { body: {} })).statusCode, 409, "accept it first");
-    assert.equal((await review("manual-tests", one, "accepted")).statusCode, 200);
-    const before = count();
-    const res = await call("POST", `/api/manual-tests/${one}/create-case`, { body: {} });
-    assert.equal(res.statusCode, 200, res.body);
-    const key = res.json().case.key as string;
-    assert.deepEqual([rows()[0].action, rows()[0].projectId, detail(rows()[0])], ["proposal.case_created", p.id, { kind: "manual_test", proposal: one, case: key }]);
-    assert.equal((await call("POST", `/api/manual-tests/${one}/create-case`, { body: {} })).statusCode, 409, "already a test case");
-    assert.equal(count(), before + 1, "a refused request writes nothing");
-  });
-
   it("a requirement proposal: approved and rejected are written, with the requirement it became; a decided one cannot be decided again", async () => {
     const make = () => (db.prepare("INSERT INTO requirement_proposals (project_id, title) VALUES (?, 'A requirement') RETURNING id").get(p.id) as { id: number }).id;
     const [a, b] = [make(), make()];
@@ -194,7 +162,7 @@ describe("with an owner account: the decisions are written under the owner's nam
     const c = await makeCase(p.id, "draft", state.cookie);
     assert.equal((await call("PATCH", `/api/cases/${c.id}`, { cookie: state.cookie, body: { status: "ready" } })).statusCode, 200);
     assert.equal((await review("bug-reports", bug(p.id), "rejected", state.cookie)).statusCode, 200);
-    assert.equal((await review("manual-tests", manual(p.id), "accepted", state.cookie)).statusCode, 200);
+    assert.equal((await review("bug-reports", bug(p.id), "accepted", state.cookie)).statusCode, 200);
     const run = (await call("POST", `/api/projects/${p.id}/runs`, { cookie: state.cookie, body: { title: "Owned", caseIds: [c.id] } })).json() as { id: number };
     assert.equal((await call("PATCH", `/api/runs/${run.id}`, { cookie: state.cookie, body: { status: "completed" } })).statusCode, 200);
     const mine = rows().slice(0, 5).reverse();
@@ -204,7 +172,7 @@ describe("with an owner account: the decisions are written under the owner's nam
 
   it("the owner can read them, and each prefix finds its own", async () => {
     const find = async (prefix: string) => (await call("GET", `/api/audit-log?limit=500${prefix ? `&action=${prefix}` : ""}`, { cookie: state.cookie })).json() as { action: string; actor: string }[];
-    for (const [prefix, expected] of [["case.", ["case.status_changed"]], ["proposal.", ["proposal.accepted", "proposal.case_created", "proposal.rejected", "proposal.restored"]], ["run.", ["run.finished", "run.reopened"]], ["project.", ["project.created"]]] as const) {
+    for (const [prefix, expected] of [["case.", ["case.status_changed"]], ["proposal.", ["proposal.accepted", "proposal.rejected", "proposal.restored"]], ["run.", ["run.finished", "run.reopened"]], ["project.", ["project.created"]]] as const) {
       const found = await find(prefix);
       assert.ok(found.length > 0, `${prefix} finds entries`);
       assert.ok(found.every((x) => (expected as readonly string[]).includes(x.action)), `${prefix} finds only its own`);

@@ -225,15 +225,12 @@ function RequirementsList({ tabStrip }: { tabStrip: ReactNode }) {
                   {(!compact || r.origin !== "human") && <OriginBadge origin={r.origin} />}
                   {!compact && r.kind !== "functional" && <span className="chip" title={r.wcag.length ? `WCAG ${r.wcag.join(", ")}` : undefined}>{KIND_LABEL[r.kind]}{r.wcag.length ? ` · WCAG ${r.wcag.length > 2 ? `${r.wcag.slice(0, 2).join(", ")}…` : r.wcag.join(", ")}` : ""}</span>}
                   {r.status === "approved" && r.links.bugs.open > 0 && <Badge tone="fail" icon="bug" title="Accepted bug reports name this requirement">{r.links.bugs.open} open</Badge>}
-                  {!compact && r.status === "approved" && r.links.manualTests.accepted + r.links.manualTests.proposed > 0 && <span className="chip" title={`${r.links.manualTests.accepted} accepted and ${r.links.manualTests.proposed} not yet reviewed agent proposal(s)`}><ClipboardCheck size={11} /> {r.links.manualTests.accepted}{r.links.manualTests.proposed ? ` +${r.links.manualTests.proposed}` : ""}</span>}
                   {!compact && r.status === "approved" && r.links.audit === "not_referenced" && <span className="chip" title="Not named by the latest run of any audit">Not in latest run</span>}
                   {r.attachmentCount > 0 && <span className="chip" title={`${r.attachmentCount} attachment(s)`}><Paperclip size={11} /> {r.attachmentCount}</span>}
                   {r.status !== "deprecated" && r.reviewCount > 0 && (
                     <Badge tone="accent" icon="eye" title={`${r.reviewCount} linked case(s) to check after the wording changed`}>{r.reviewCount} to review</Badge>
                   )}
-                  {r.status !== "deprecated" && (r.coverage.state === "uncovered" && r.links.manualTests.accepted > 0
-                    ? <Badge tone="warn" icon="circle-check" title="No test case is linked yet. An agent proposal is accepted: create a test case from it to run it">Proposal accepted</Badge>
-                    : <CoverageChip coverage={r.coverage} />)}
+                  {r.status !== "deprecated" && <CoverageChip coverage={r.coverage} />}
                 </span>
               </div>
             ))

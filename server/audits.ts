@@ -205,7 +205,7 @@ function summarize(pkg: ParsedPackage, ctx: ImportContext, plan: ReturnType<type
     testPlan: { listed: plan.testPlan.listed, planItems: plan.testPlan.planItems, coverageGaps: plan.testPlan.coverageGaps, unresolvedRefs: plan.testPlan.unresolvedRefs },
     manualTests: {
       listed: pkg.manualTests !== null,
-      counts: plan.manual.reduce((c, m) => { c[m.action === "update" ? "updated" : m.action] += 1; return c; }, { new: 0, unchanged: 0, updated: 0, pending: 0 }),
+      counts: plan.manual.reduce((c, m) => { c[m.action] += 1; return c; }, { new: 0, unchanged: 0, updated: 0, pending: 0 }),
       unresolvedRefs: plan.manual.reduce((n, m) => n + m.refs.filter((r) => r.state !== "resolved").length, 0),
       items: plan.manual.map((m) => ({ sourceId: m.sourceId, title: m.payload.title, action: m.action, category: m.payload.category, priority: m.payload.priority, unresolvedRefs: m.refs.filter((r) => r.state !== "resolved").length })),
     },

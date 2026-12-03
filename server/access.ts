@@ -21,7 +21,7 @@ export const LEVELS: readonly Level[] = ["viewer", "tester", "admin"];
 export const levelRank = (l: Level) => LEVELS.indexOf(l);
 
 export const KINDS = [
-  "project", "case", "run", "result", "attachment", "automated", "requirement", "reqattachment", "proposal", "observation", "bug", "bugpublication", "manualtest", "automationsuggestion", "bugdraft",
+  "project", "case", "run", "result", "attachment", "automated", "requirement", "reqattachment", "proposal", "observation", "bug", "bugpublication", "automationsuggestion", "bugdraft",
   "audit", "milestone", "checklist", "suite", "template", "githubsource", "agenttoken", "citoken", "proposetoken", "requesttoken", "agentrequest", "spec", "file",
 ] as const;
 export type Kind = (typeof KINDS)[number];
@@ -109,9 +109,6 @@ export const ACCESS: Record<string, Need> = {
   "POST /api/bug-reports/:id/publish": t("bug"), "POST /api/bug-reports/:id/publish-preview": t("bug"), "POST /api/bug-reports/:id/relink": t("bug"), "POST /api/bug-reports/:id/review": t("bug"), "POST /api/bug-reports/:id/triage": t("bug"),
   "POST /api/bug-publications/:id/check": t("bugpublication"), "POST /api/bug-publications/:id/retry-attachments": t("bugpublication"), "DELETE /api/bug-publications/:id": t("bugpublication"),
   // manual tests
-  "GET /api/projects/:id/manual-tests": v(), "GET /api/manual-tests/:id": v("manualtest"), "PATCH /api/manual-tests/:id": t("manualtest"), "DELETE /api/manual-tests/:id": t("manualtest"),
-  "POST /api/manual-tests/:id/apply-update": t("manualtest"), "POST /api/manual-tests/:id/create-case": t("manualtest"), "POST /api/manual-tests/:id/add-to-project": t("manualtest"), "POST /api/manual-tests/:id/ignore-update": t("manualtest"),
-  "POST /api/manual-tests/:id/relink": t("manualtest"), "POST /api/manual-tests/:id/review": t("manualtest"),
   // audits
   "GET /api/projects/:id/audits": v(), "GET /api/projects/:id/audit-rejections": v(), "POST /api/projects/:id/audit-import": t(), "GET /api/projects/:id/coverage-gaps": v(),
   "GET /api/audits/:id/plan": v("audit"), "GET /api/audits/:id/history": v("audit"), "GET /api/audits/:id/gaps/history": v("audit"), "GET /api/audits/:id/automation-suggestions": v("audit"), "POST /api/audits/:id/plan/items/:sourceId/automation-suggestions": t("audit"), "POST /api/audits/:id/plan/items/:sourceId/spec-suggestions": t("audit"),

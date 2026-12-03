@@ -29,13 +29,8 @@ const makeCase = async (pid: number, cookie?: string) => {
   assert.equal(res.statusCode, 200, res.body);
   return res.json() as { id: number };
 };
-let bn = 0;
-const manual = (pid: number) => (db.prepare("INSERT INTO manual_tests (project_id, origin_audit_id, source_id, title, agent_priority, category) VALUES (?, 'a1', ?, 'A manual test', 'medium', 'functional') RETURNING id").get(pid, `M-${++bn}`) as { id: number }).id;
-const review = (id: number, status: string, cookie?: string) => call("POST", `/api/manual-tests/${id}/review`, { cookie, body: { status } });
 const named = async (name: string, cookie?: string) => assert.equal((await call("PUT", "/api/settings/display-name", { cookie, body: { name } })).statusCode, 200);
-const suggestion = (id: number) => db.prepare("SELECT review_status AS status, reviewed_at AS at, reviewed_by AS by, reviewed_by_user_id AS uid FROM manual_tests WHERE id = ?").get(id) as { status: string; at: string | null; by: string; uid: number | null };
 const run = (id: number) => db.prepare("SELECT status, finished_at AS at, finished_by AS by, finished_by_user_id AS uid FROM runs WHERE id = ?").get(id) as { status: string; at: string | null; by: string; uid: number | null };
-const made = (id: number) => db.prepare("SELECT created_by AS by, created_by_user_id AS uid FROM cases WHERE id = ?").get(id) as { by: string; uid: number | null };
 const startRun = async (pid: number, cookie?: string) => {
   const c = await makeCase(pid, cookie);
   const res = await call("POST", `/api/projects/${pid}/runs`, { cookie, body: { title: `Run ${++n}`, caseIds: [c.id] } });
@@ -47,64 +42,8 @@ const patchRun = (id: number, body: object, cookie?: string) => call("PATCH", `/
 describe("with no accounts: the name from Settings, as typed, and no account", () => {
   let p: { id: number; key: string };
 
-  it("a decision on a manual test suggestion keeps who decided it, and the view shows it; putting it back to Suggested is a decision of its own", async () => {
-    p = await project();
-    const id = manual(p.id);
-    assert.deepEqual(suggestion(id), { status: "proposed", at: null, by: "", uid: null }, "nobody has decided yet");
-    assert.equal((await call("GET", `/api/manual-tests/${id}`)).json().reviewedBy, null);
-    await named("Tess Tester");
-    assert.equal((await review(id, "accepted")).statusCode, 200);
-    assert.deepEqual([suggestion(id).status, suggestion(id).by, suggestion(id).uid], ["accepted", "Tess Tester", null]);
-    assert.equal((await call("GET", `/api/manual-tests/${id}`)).json().reviewedBy, "Tess Tester");
-    await named("Ben Boss");
-    assert.equal((await review(id, "rejected")).statusCode, 200);
-    assert.deepEqual([suggestion(id).status, suggestion(id).by], ["rejected", "Ben Boss"]);
-    assert.equal((await review(id, "proposed")).statusCode, 200);
-    assert.deepEqual([suggestion(id).status, suggestion(id).at, suggestion(id).by], ["proposed", null, "Ben Boss"], "who put it back; the time of a decision is gone, as before");
-  });
-
-  it("with no name in Settings it is 'unnamed user', as for a requirement, so it always says something", async () => {
-    await named("");
-    const id = manual(p.id);
-    await review(id, "accepted");
-    assert.equal(suggestion(id).by, "unnamed user");
-  });
-
-  it("adding a suggestion to the project: the reviewer and the creator of the case are the person who added it", async () => {
-    await named("Tess Tester");
-    const id = manual(p.id);
-    const res = await call("POST", `/api/manual-tests/${id}/add-to-project`, { body: {} });
-    assert.equal(res.statusCode, 200, res.body);
-    const caseId = res.json().case.caseId as number;
-    assert.deepEqual([suggestion(id).status, suggestion(id).by, suggestion(id).uid], ["accepted", "Tess Tester", null]);
-    assert.deepEqual(made(caseId), { by: "Tess Tester", uid: null });
-    assert.equal((await call("GET", `/api/cases/${caseId}`)).json().created_by, "Tess Tester", "the case shows it too");
-  });
-
-  it("the two-step way: the reviewer is who accepted, and the creator is who took the second step", async () => {
-    const id = manual(p.id);
-    await named("Anna Accepts");
-    assert.equal((await review(id, "accepted")).statusCode, 200);
-    await named("Ben Builds");
-    const res = await call("POST", `/api/manual-tests/${id}/create-case`, { body: {} });
-    assert.equal(res.statusCode, 200, res.body);
-    assert.equal(suggestion(id).by, "Anna Accepts");
-    assert.deepEqual(made(res.json().case.caseId), { by: "Ben Builds", uid: null });
-  });
-
-  it("a case made by hand has no creator recorded here: nothing is claimed for it", async () => {
-    await named("Tess Tester");
-    assert.deepEqual(made((await makeCase(p.id)).id), { by: "", uid: null });
-  });
-
-  it("a refused decision records nothing", async () => {
-    const id = manual(p.id);
-    assert.equal((await review(id, "maybe")).statusCode, 400);
-    assert.equal((await review(999999, "accepted")).statusCode, 404);
-    assert.deepEqual(suggestion(id), { status: "proposed", at: null, by: "", uid: null });
-  });
-
   it("finishing a run records who, once; the same status, a rename, and a run that was finished before change nothing; reopening clears it", async () => {
+    p = await project();
     await named("Tess Tester");
     const id = await startRun(p.id);
     assert.deepEqual(run(id), { status: "in_progress", at: null, by: "", uid: null });
@@ -149,33 +88,10 @@ describe("with an owner account: the name of the account, and the account", () =
     state.cookie = `tb_sid=${/tb_sid=([^;]*)/.exec(String(setup.headers["set-cookie"]))?.[1]}`;
   });
 
-  it("a suggestion decided, a case made from it and a run finished are under the account, not a typed name", async () => {
-    const p = await project(state.cookie);
-    const id = manual(p.id);
-    assert.equal((await review(id, "rejected", state.cookie)).statusCode, 200);
-    assert.deepEqual([suggestion(id).by, suggestion(id).uid], ["Anna Owner", state.id]);
-    assert.equal((await call("GET", `/api/manual-tests/${id}`, { cookie: state.cookie })).json().reviewedBy, "Anna Owner");
-
-    const other = manual(p.id);
-    const res = await call("POST", `/api/manual-tests/${other}/add-to-project`, { cookie: state.cookie, body: {} });
-    assert.equal(res.statusCode, 200, res.body);
-    assert.deepEqual([suggestion(other).by, suggestion(other).uid], ["Anna Owner", state.id]);
-    assert.deepEqual(made(res.json().case.caseId), { by: "Anna Owner", uid: state.id });
-
-    const runId = await startRun(p.id, state.cookie);
-    assert.equal((await patchRun(runId, { status: "completed" }, state.cookie)).statusCode, 200);
-    assert.deepEqual([run(runId).by, run(runId).uid], ["Anna Owner", state.id]);
-    assert.equal((await patchRun(runId, { status: "in_progress" }, state.cookie)).statusCode, 200);
-    assert.deepEqual([run(runId).by, run(runId).uid], ["", null]);
-  });
-
   it("without a session nothing is decided, and nothing is recorded", async () => {
     const p = await project(state.cookie);
-    const id = manual(p.id);
     const runId = await startRun(p.id, state.cookie);
-    assert.equal((await review(id, "accepted")).statusCode, 401);
     assert.equal((await patchRun(runId, { status: "completed" })).statusCode, 401);
-    assert.deepEqual(suggestion(id), { status: "proposed", at: null, by: "", uid: null });
     assert.deepEqual(run(runId), { status: "in_progress", at: null, by: "", uid: null });
   });
 });

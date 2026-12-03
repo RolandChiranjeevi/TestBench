@@ -70,7 +70,7 @@ import { compareSpec, createSpec, editSpec, getSpec, listSpecs, removeSpec, rena
 import { applyAutomationSuggestion, applySpecSuggestion, specFile, suggestSpecForPlanItem, suggestSpecForRequirement, suggestSpecForCase, listCaseAutomationSuggestions, decideAutomationSuggestion, editAutomationSuggestion, getAutomationSuggestion, listAutomationSuggestions, listRequirementAutomationSuggestions, removeRequirementSuggestions, suggestAutomation, suggestAutomationForRequirement } from "./automation.ts";
 import { generateProposals } from "./gapproposals.ts";
 import { agentRequirementsForToken, parseAgentQuery } from "./agentapi.ts";
-import { applyManualUpdate, addToProject, createCaseFromProposal, draftCasesForWaitingSuggestions, deleteManualTest, getManualTest, ignoreManualUpdate, listManualTests, relinkManualRefs, reviewManualTest, updateManualTest } from "./manualtests.ts";
+import { draftCasesForWaitingSuggestions } from "./manualtests.ts";
 import { addRequirementCases, createRequirement, kindProblem, REQUIREMENT_KINDS, getRequirement, linkCaseByTags, listRequirements, markReviewed, recordRevision, requirementsForCase, requirementSummary, setCaseRequirements, setRequirementCases, type RevisionChange } from "./requirements.ts";
 import { dashboardData, listMilestones, milestoneReport } from "./stats.ts";
 import { parseReport, type Framework, type ParsedReport } from "./importers/parse.ts";
@@ -227,10 +227,10 @@ app.get("/api/projects", () => {
 const decisionAudit = (req: FastifyRequest, action: string, projectId: number | null, detail: Record<string, unknown>) =>
   audit({ userId: actorUserId(), label: actorName(), ip: req.ip }, action, { projectId, detail });
 /** The review state of a bug proposal or a manual test suggestion before a decision, so that the decision can be written as from-and-to. */
-const proposalOf = (table: "bug_reports" | "manual_tests", id: number) =>
+const proposalOf = (table: "bug_reports", id: number) =>
   db.prepare(`SELECT review_status AS status, project_id AS projectId FROM ${table} WHERE id = ?`).get(id) as { status: string; projectId: number } | undefined;
 const PROPOSAL_ACTIONS: Record<string, string> = { accepted: "proposal.accepted", rejected: "proposal.rejected", duplicate: "proposal.rejected", proposed: "proposal.restored" };
-const proposalAudit = (req: FastifyRequest, kind: "bug_report" | "manual_test", id: number, before: ReturnType<typeof proposalOf>, to: string, extra: Record<string, unknown> = {}) => {
+const proposalAudit = (req: FastifyRequest, kind: "bug_report", id: number, before: ReturnType<typeof proposalOf>, to: string, extra: Record<string, unknown> = {}) => {
   const action = PROPOSAL_ACTIONS[to];
   if (before && action && before.status !== to) decisionAudit(req, action, before.projectId, { kind, proposal: id, from: before.status, to, ...extra });
 };
@@ -1482,66 +1482,6 @@ app.get("/api/audits/:id/report", (req, reply) => {
   return text;
 });
 
-// ---- Manual test cases proposed by a test agent (manual-tests.json in an audit package). A person reviews and runs them; nothing here runs a test. ----
-app.get("/api/projects/:id/manual-tests", (req) => {
-  const q = req.query as { status?: string; q?: string; category?: string; priority?: string; wcag?: string; presence?: string; new?: string };
-  return audited(() => listManualTests(idParam(req), q));
-});
-app.get("/api/manual-tests/:id", (req) => audited(() => getManualTest(idParam(req))));
-app.patch("/api/manual-tests/:id", (req) => {
-  const id = idParam(req);
-  const body = z
-    .object({
-      title: z.string().trim().min(1).max(200).optional(), description: z.string().max(20000).optional(), preconditions: z.string().max(5000).optional(),
-      steps: z.array(z.string().max(1000)).min(1).max(50).optional(), expected: z.string().trim().min(1).max(5000).optional(),
-      humanPriority: severity.nullable().optional(), requirements: z.array(z.string().max(120)).max(50).optional(),
-    })
-    .parse(req.body);
-  audited(() => updateManualTest(id, body));
-  return getManualTest(id);
-});
-app.post("/api/manual-tests/:id/review", (req) => {
-  const id = idParam(req);
-  const body = z.object({ status: z.enum(["proposed", "accepted", "rejected"]), note: z.string().max(2000).optional() }).parse(req.body);
-  const before = proposalOf("manual_tests", id);
-  audited(() => reviewManualTest(id, body.status, body.note));
-  proposalAudit(req, "manual_test", id, before, body.status);
-  return getManualTest(id);
-});
-// A person takes a suggestion into the project in one step: accepted and made into a test case, as a draft.
-app.post("/api/manual-tests/:id/add-to-project", (req) => {
-  const id = idParam(req);
-  const body = z.object({ note: z.string().max(2000).optional() }).parse(req.body ?? {});
-  const before = proposalOf("manual_tests", id);
-  const made = audited(() => addToProject(id, body.note));
-  proposalAudit(req, "manual_test", id, before, "accepted", { case: made.key });
-  return { case: made, manualTest: getManualTest(id) };
-});
-// A person turns an accepted proposal into a test case of the project (to be run in Runs).
-app.post("/api/manual-tests/:id/create-case", (req) => {
-  const id = idParam(req);
-  const before = proposalOf("manual_tests", id);
-  const made = audited(() => createCaseFromProposal(id));
-  if (before) decisionAudit(req, "proposal.case_created", before.projectId, { kind: "manual_test", proposal: id, case: made.key });
-  return { case: made, manualTest: getManualTest(id) };
-});
-app.post("/api/manual-tests/:id/apply-update", (req) => {
-  const id = idParam(req);
-  audited(() => applyManualUpdate(id));
-  return getManualTest(id);
-});
-app.post("/api/manual-tests/:id/ignore-update", (req) => {
-  const id = idParam(req);
-  audited(() => ignoreManualUpdate(id));
-  return getManualTest(id);
-});
-app.post("/api/manual-tests/:id/relink", (req) => {
-  const id = idParam(req);
-  const m = audited(() => getManualTest(id));
-  relinkManualRefs(m.projectId, id);
-  return getManualTest(id);
-});
-app.delete("/api/manual-tests/:id", (req) => audited(() => (deleteManualTest(idParam(req), (req.query as { force?: string }).force === "1"), { ok: true })));
 
 
 // ---------------- GitHub ----------------

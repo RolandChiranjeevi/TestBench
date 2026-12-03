@@ -830,7 +830,7 @@ function AuditsPanel({ pid, highlight }: { pid: string; highlight: number | null
             <p style={{ margin: 0 }}>
               {preview.deleted} untouched proposal{preview.deleted === 1 ? "" : "s"} and the stored audit report will be removed.{" "}
               {preview.kept > 0 ? `${preview.kept} report${preview.kept === 1 ? " is" : "s are"} kept (reviewed, edited or linked), with their evidence and a note of where they came from.` : "No reports are kept."}{" "}
-              {preview.manualDeleted + preview.manualKept > 0 && `Agent proposals: ${preview.manualDeleted} untouched proposal${preview.manualDeleted === 1 ? "" : "s"} removed, ${preview.manualKept} kept (reviewed or edited).`}{" "}
+              {preview.manualDeleted + preview.manualKept > 0 && `Manual tests: ${preview.manualDeleted} removed, ${preview.manualKept} kept (their draft test cases stay in Test cases).`}{" "}
               {!!preview.plan && preview.plan.planItems + preview.plan.coverageGaps > 0 && `The test plan (${preview.plan.planItems} plan item${preview.plan.planItems === 1 ? "" : "s"}, ${preview.plan.coverageGaps} coverage gap${preview.plan.coverageGaps === 1 ? "" : "s"}) is removed too.`}
             </p>
             {!!preview.planOwned && preview.planOwned.planItems + preview.planOwned.coverageGaps + (preview.planOwned.automation ?? 0) > 0 && (
@@ -898,7 +898,7 @@ export function ImportModal({ pid, onClose }: { pid: string; onClose: () => void
       }
     >
       <div className="col" style={{ gap: 12 }}>
-        <div className="faint">A package is a zip or a folder with <code className="inline">manifest.json</code>, <code className="inline">bugs.json</code>, optionally <code className="inline">manual-tests.json</code>, and its evidence. Every report and every manual test arrives as a proposal; nothing is accepted, run or sent anywhere. Manual tests show on Agent proposals; accept one to turn it into a test case.</div>
+        <div className="faint">A package is a zip or a folder with <code className="inline">manifest.json</code>, <code className="inline">bugs.json</code>, optionally <code className="inline">manual-tests.json</code>, and its evidence. Every bug report arrives as a proposal; nothing is accepted, run or sent anywhere. Every manual test becomes a draft test case (Test cases, Agent drafts); mark one ready to run it.</div>
         <div className="row">
           <input ref={zipInput} type="file" accept=".zip" hidden onChange={(e) => { choose(e.target.files, false); e.target.value = ""; }} />
           <input ref={folderInput} type="file" multiple hidden {...({ webkitdirectory: "", directory: "" } as Record<string, string>)} onChange={(e) => { choose(e.target.files, true); e.target.value = ""; }} />
@@ -924,9 +924,9 @@ export function ImportModal({ pid, onClose }: { pid: string; onClose: () => void
             </div>
             {s.manualTests.listed && (
               <div className="card" style={{ padding: 12 }}>
-                <strong>Agent proposals (manual tests)</strong>
+                <strong>Manual tests (become draft test cases)</strong>
                 <div style={{ marginTop: 4 }}>
-                  {s.manualTests.counts.new} new · {s.manualTests.counts.unchanged} unchanged · {s.manualTests.counts.updated} updated · {s.manualTests.counts.pending} with a newer version waiting for review
+                  {s.manualTests.counts.new} new · {s.manualTests.counts.unchanged} seen again
                 </div>
                 <div className="faint" style={{ fontSize: "var(--fs-md)" }}>{s.manualTests.unresolvedRefs} reference{s.manualTests.unresolvedRefs === 1 ? "" : "s"} not resolved. A person has to run these; nothing is run by the import.</div>
                 <div style={{ maxHeight: 140, overflow: "auto", marginTop: 6 }}>
