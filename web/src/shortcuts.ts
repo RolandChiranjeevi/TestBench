@@ -17,16 +17,15 @@ export type NavIcon = "dashboard" | "test-plan" | "requirements" | "proposals" |
  * to each item, the browser tab title and the list in Settings, so they cannot drift apart. `to` is the path under /p/:pid/.
  */
 export const NAV_SHORTCUTS = [
-  // The digits follow the sidebar from the top, 0 to 8; the two pages under More have letters. test/shortcuts.test.ts checks it.
+  // The digits follow the sidebar from the top, 0 to 7; the two pages under More have letters. test/shortcuts.test.ts checks it.
   { key: "0", to: "dashboard", label: "Dashboard", group: "home", icon: "dashboard" },
   { key: "1", to: "requirements", label: "Requirements", group: "plan", icon: "requirements" },
   { key: "2", to: "test-plan", label: "Test plan", group: "plan", icon: "test-plan" },
   { key: "3", to: "cases", label: "Test cases", group: "test", icon: "cases" },
-  { key: "4", to: "automated", label: "Automated tests", group: "test", icon: "automated" },
-  { key: "5", to: "runs", label: "Runs", group: "test", icon: "runs" },
-  { key: "6", to: "bugs", label: "Bug reports", group: "findings", icon: "bugs" },
-  { key: "7", to: "observations", label: "Observations", group: "findings", icon: "observations" },
-  { key: "8", to: "requests", label: "Requests", group: "agent", icon: "requests" },
+  { key: "4", to: "runs", label: "Runs", group: "test", icon: "runs" },
+  { key: "5", to: "bugs", label: "Bug reports", group: "findings", icon: "bugs" },
+  { key: "6", to: "observations", label: "Observations", group: "findings", icon: "observations" },
+  { key: "7", to: "requests", label: "Requests", group: "agent", icon: "requests" },
   // Letters. A page that uses the same letter itself wins (`s` is "Skipped" on a run), see hotkeys.ts.
   { key: "e", to: "reports", label: "Sprint reports", group: "more", icon: "reports" },
   { key: "s", to: "settings", label: "Settings", group: "more", icon: "settings" },

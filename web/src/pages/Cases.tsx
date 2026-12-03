@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, BookOpenCheck, ClipboardList, Copy, Folder, FolderOpen, Inbox, Lightbulb, ListChecks, MoreHorizontal, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
-import { api, orderSuites, parseDate, type BackupInfo, type CaseDetail, type CaseSummary, type Project, type RequirementDetail, type Suite } from "../api";
+import { api, orderSuites, parseDate, type AutomatedTest, type BackupInfo, type CaseDetail, type CaseSummary, type Project, type RequirementDetail, type Suite } from "../api";
+import { UnlinkedTestsPage } from "./UnlinkedTests";
 import { ConfirmModal, Empty, Kbd, Modal, PriorityIcon, StatusIcon, rowActivation, useConfirm, useHotkeys, useToast, ListSkeleton } from "../components/ui";
 import { Button } from "../components/Button";
 import { useCan } from "../components/Access";
@@ -31,7 +32,13 @@ function createdText(createdAt: string | undefined): string {
   return `Created ${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} (${ago}). New for ${NEW_CASE_WINDOW_DAYS} days after it is created.`;
 }
 
+/** The page of Test cases: the cases, or (?view=tests) the automated tests that no case owns yet. */
 export function CasesPage() {
+  const [params] = useSearchParams();
+  return params.get("view") === "tests" ? <UnlinkedTestsPage /> : <CasesList />;
+}
+
+function CasesList() {
   const canEdit = useCan("tester");
   const confirm = useConfirm();
   const { pid } = useParams();
@@ -51,6 +58,8 @@ export function CasesPage() {
   const { data: suites = [] } = useQuery({ queryKey: ["suites", pid], queryFn: () => api.get<Suite[]>(`/api/projects/${pid}/suites`) });
   const { data: cases, isLoading } = useQuery({ queryKey: ["cases", pid], queryFn: () => api.get<CaseSummary[]>(`/api/projects/${pid}/cases`) });
 
+  const { data: automatedTests } = useQuery({ queryKey: ["automated", pid], queryFn: () => api.get<AutomatedTest[]>(`/api/projects/${pid}/automated`) });
+  const testsWithoutCase = automatedTests?.filter((t) => !t.case_id).length ?? 0;
   const [search, setSearch] = useState("");
   // The dashboard tiles link here with ?filter=failing, ?filter=manual and so on.
   const [filter, setFilter] = useState<Filter>(() => {
@@ -340,6 +349,9 @@ export function CasesPage() {
                   <span className="count">{counts[f]}</span>
                 </button>
               ))}
+              <Link role="tab" aria-selected={false} className="tab" to={`/p/${pid}/cases?view=tests`} title="Automated tests that no test case owns yet">
+                Tests without a case<span className="count">{testsWithoutCase}</span>
+              </Link>
             </div>
           )}
           <span className="spacer" />
