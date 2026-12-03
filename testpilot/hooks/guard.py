@@ -26,6 +26,7 @@ TOOL_ACTIONS = {
     "cookies": None,  # takes flags only
     "apiprobe": None,  # flags only, and only in write mode (it sends)
     "login": None,  # the request number only: it fetches the test account itself and never prints it
+    "code_read": {"check", "list", "read", "search", "scan"},  # a code-discover reads the repository only through this (it reads the repository of the taken request, nothing else)
 }
 READ_TOOLS = {"navigate", "snapshot", "resize", "console_messages", "network_requests", "network_request", "find", "take_screenshot", "type", "handle_dialog", "wait_for"}
 ACT_TOOLS = {"click", "fill_form", "select_option", "press_key", "hover", "navigate_back"}
@@ -105,9 +106,22 @@ def guard(call, now=None):
     return None
 
 
+def inside(path, roots):
+    p = os.path.realpath(path)
+    return any(r and (p == os.path.realpath(r) or p.startswith(os.path.realpath(r) + os.sep)) for r in roots)
+
+
 def guard_marked(call, mode, folder, state_path, request):
     name, args = call.get("tool_name", ""), call.get("tool_input") or {}
     held = f"TestPilot request {request} is being worked on"
+    if mode == "code-discover":
+        # The repository is read through code_read.py only (masked, the deny list, one branch): never with Read, Grep or Glob, and no browser at all.
+        if name.startswith("mcp__") and "browser_" in name:
+            return decide("deny", f"{held}: a code-discover uses no browser.")
+        if name in ("Read", "Grep", "Glob"):
+            where = os.path.join(str(call.get("cwd") or os.getcwd()), str(args.get("file_path") or args.get("path") or ""))  # a relative path is the session's, an absolute one stays as it is
+            if not inside(where, [ROOT, folder, os.path.join(os.path.expanduser("~"), ".testpilot")]):
+                return decide("deny", f"{held}: a code-discover reads the repository only with testpilot/tools/code_read.py (list, read, search, scan). {name} is for the skill files and the claim folder.")
     if name == "Bash":
         command = str(args.get("command", ""))
         bad = denied_command(command)

@@ -57,6 +57,22 @@ class Guard(unittest.TestCase):
         self.mark(raw="{not json")
         self.assertEqual(self.call("Bash", command=f"{TOOL} list"), "deny")
 
+    def test_a_code_discover_reads_the_repository_only_with_code_read_and_uses_no_browser(self):
+        self.mark(mode="code-discover")
+        tool = f"python3 -I {ROOT}/testpilot/tools/code_read.py"
+        for command in (f"{tool} check", f"{tool} list src", f"{tool} read app.py --start 40", f"{tool} search eval", f"{tool} scan"):
+            self.assertEqual(self.call("Bash", command=command), "allow", command)
+        for command in (f"{tool} write x", f"{tool} read a; cat b", "git log -p", "cat ~/repo/app.py"):
+            self.assertNotEqual(self.call("Bash", command=command), "allow", command)
+        for tool_name in ("mcp__playwright__browser_navigate", "mcp__playwright__browser_snapshot", "mcp__plugin_testpilot_browser__browser_take_screenshot"):
+            self.assertEqual(self.call(tool_name), "deny", tool_name)
+        for name, inp in (("Read", {"file_path": "/elsewhere/repo/app.py"}), ("Grep", {"pattern": "x", "path": "/elsewhere/repo"}), ("Glob", {"pattern": "**/*.py", "path": "/elsewhere"}), ("Read", {"file_path": "../repo/app.py"})):
+            self.assertEqual(self.call(name, **inp), "deny", (name, inp))
+        self.assertIsNone(self.call("Read", file_path=str(ROOT / ".claude/skills/testpilot-requests/SKILL.md")), "the skill files are read as usual")
+        self.assertEqual(self.call("Write", file_path=str(self.folder / "findings.json")), "allow", "the claim folder")
+        self.mark(mode="read")
+        self.assertIsNone(self.call("Read", file_path="/elsewhere/repo/app.py"), "only a code-discover is held to code_read")
+
     def test_shell_tools_inline_python_and_secret_files_are_denied(self):
         self.mark()
         for command in ("git log", "gh pr list", "cat x", "ls", "cd a && grep x y", "find . -name a", "sed -n 1p f", "python3 -c 'print(1)'", "python3 -I - <<EOF", "echo $(cat .env)"):
@@ -189,6 +205,20 @@ class HelperMarks(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in out.iterdir()), ["sub"], "files go, a folder stays")
         finally:
             self.rc.BROWSER_OUTPUT = old
+
+    def test_a_code_discover_marks_its_repository_branch_and_profile_and_its_note_is_only_counts(self):
+        q = {"id": 31, "kind": "code-discover", "claimedAt": "2026-12-03T16:00:00Z", "code": {"repo": "github.com/acme/shop", "branch": "feature/x"}}
+        self.rc.mark(q, "observe", "live")
+        m = json.loads(Path(".testpilot/active.json").read_text())
+        self.assertEqual((m["mode"], m["code"], m["project"]), ("code-discover", {"repo": "github.com/acme/shop", "branch": "feature/x"}, "live"))
+        self.assertEqual(self.rc.marked_kind(31), "code-discover")
+        self.assertIsNone(self.rc.marked_kind(32))
+        self.rc.mark({"id": 30, "kind": "loadtest", "claimedAt": "2026-11-30T09:32:56Z"}, "full", "live")
+        self.assertNotIn("code", json.loads(Path(".testpilot/active.json").read_text()), "only a code-discover carries a repository")
+        ok = "Code discover done: 3 secrets (1 only in history), 4 flaws, 7 observations, 5 test cases, 2 plan items, 1 coverage gap. 12 files read."
+        self.assertTrue(self.rc.CODE_NOTE.fullmatch(ok))
+        for bad in (ok.replace("12 files", "app.py and 11 files"), ok + " Rotate the AWS key.", "Code discover done."):
+            self.assertIsNone(self.rc.CODE_NOTE.fullmatch(bad), bad)
 
     def test_an_old_session_note_is_not_used(self):
         Path(".testpilot/claiming.json").write_text(json.dumps({"session": SESSION, "at": time.time() - 3600}))

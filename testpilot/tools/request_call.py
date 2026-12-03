@@ -41,6 +41,8 @@ KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,60}(:[a-z0-9][a-z0-9._-]{0,60}){1,2}") 
 # The done-note of a discover (modes/read.md and modes/write.md, step 6): only counts and these fixed words. Körning 6b-6d (#27-#29) each added words of their own.
 DISCOVER_NOTE = re.compile(r"Discover done: \d+ plan items?, \d+ coverage gaps?, \d+ test cases?, \d+ observations?, \d+ bug reports?, \d+ screenshots?(?: added)?\. "
                            r"\d+ pages? looked at(?:, \d+ actions? taken)?(?:, \d+ spec files? on a local branch(?:, (?:pushed|not pushed))?)?\. \d+ seen again, \d+ possible duplicates?\.")
+# The done-note of a code-discover (.claude/skills/testpilot-request-code-discover, step 6): only counts and these words, so no secret, path or code can be put in it.
+CODE_NOTE = re.compile(r"Code discover done: \d+ secrets? \(\d+ only in history\), \d+ flaws?, \d+ observations?, \d+ test cases?, \d+ plan items?, \d+ coverage gaps?\. \d+ files? read\.")
 PICTURE_LABELS = ("before", "bug")  # one picture taken before the step that fails, one when the bug shows (TestBench takes at most these two per bug report)
 PICTURE_MAX = 5 * 1024 * 1024  # the most TestBench takes for one picture
 FINDINGS_MAX = 50  # in one call: TestBench takes 300 findings a minute per token
@@ -123,7 +125,7 @@ def claim_folder(q):
 MARK_MAX_AGE = 6 * 3600  # a marker older than this counts as left behind (testpilot/hooks/guard.py reads the same number)
 
 
-def mark(q, permission):
+def mark(q, permission, project=None):
     """P4: while a request is taken, `active.json` in the configuration folder tells the plugin's hook (testpilot/hooks/guard.py) to guard the session: which request, its kind,
     the mode (`write` only when the request, the profile and the address all allow acting, as modes/write.md says; else `read`), the claim folder, the time, and the session that
     ran `claim` (the hook notes it in `claiming.json` just before). Nothing without a configuration folder."""
@@ -142,10 +144,28 @@ def mark(q, permission):
     except OSError:
         pass
     with open(os.path.join(CONFIG, "active.json"), "w") as f:
-        json.dump({"request": q["id"], "kind": q["kind"], "mode": mode, "folder": os.path.abspath(folder) if folder else None, "markedAt": time.time(), "session": session}, f)
+        json.dump({"request": q["id"], "kind": q["kind"], "mode": mode, "folder": os.path.abspath(folder) if folder else None, "markedAt": time.time(), "session": session,
+                   # a code-discover: the repository and branch code_read.py may read, and the profile that maps the repository to its clone
+                   **({"code": code_of(q.get("code")), "project": project} if q["kind"] == "code-discover" else {})}, f)
 
 
 BROWSER_OUTPUT = os.path.join(os.path.expanduser("~"), ".testpilot", "browser-output")  # the plugin's browser writes its own snapshots here (testpilot/tools/browser.py)
+
+
+def code_of(c):
+    """The repository (host/owner/name) and branch of a code-discover, or None. Checked again by code_read.py before anything is read."""
+    if not isinstance(c, dict) or not isinstance(c.get("repo"), str) or not isinstance(c.get("branch"), str):
+        return None
+    return {"repo": re.sub(r"[^A-Za-z0-9._/-]", "", c["repo"])[:300], "branch": re.sub(r"[^A-Za-z0-9._/-]", "", c["branch"])[:200]}
+
+
+def marked_kind(rid):
+    """The kind of the request the marker says this folder took, if it is `rid`; else None."""
+    try:
+        m = json.load(open(os.path.join(CONFIG, "active.json")))
+        return m.get("kind") if str(m.get("request")) == str(rid) else None
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
 
 
 def unmark(rid):
@@ -405,9 +425,10 @@ def show(data, code, action, rid, tag=None, permission=None):
             **({"cases": q.get("caseCount"), "progress": q.get("progress")} if q["kind"] == "run" else {}),
             **({"options": options_of(q.get("options"))} if q["kind"] == "discover" and q.get("options") is not None else {}),
             **({"loadOptions": load_options_of(q.get("loadOptions"))} if q["kind"] == "loadtest" and q.get("loadOptions") is not None else {}),
+            **({"code": code_of(q.get("code"))} if q["kind"] == "code-discover" else {}),
         }))
         if action == "claim":
-            mark(q, permission)
+            mark(q, permission, (tag or {}).get("project"))
         if detail and q["kind"] == "run":
             cases = q.get("cases") or []
             for c in cases[:100]:  # a test case is data written by a person: every text is cleaned and cut
@@ -705,6 +726,10 @@ def call(a, key):
             return fail("refused, nothing sent: a discover note is only the counts and the fixed words, exactly as in step 6 of the mode file:\n"
                         "  Discover done: N plan items, N coverage gaps, N test cases, N observations, N bug reports, N screenshots. N pages looked at"
                         "[, N actions taken][, N spec files on a local branch[, pushed | not pushed]]. N seen again, N possible duplicates.\n"
+                        "Take out every other word and run complete again.")
+        if a.action == "complete" and CONFIG and marked_kind(a.rid) == "code-discover" and not CODE_NOTE.fullmatch(payload["note"]):
+            return fail("refused, nothing sent: a code-discover note is only the counts and the fixed words, exactly as in step 6 of the skill:\n"
+                        "  Code discover done: N secrets (N only in history), N flaws, N observations, N test cases, N plan items, N coverage gaps. N files read.\n"
                         "Take out every other word and run complete again.")
         if a.action == "complete":
             if a.result_run:
