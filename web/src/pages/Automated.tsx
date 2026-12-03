@@ -3,9 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Link2, Search, Sparkles } from "lucide-react";
 import { api, formatDuration, timeAgo, type AutomatedTest, type CaseSummary, type Project } from "../api";
-import { Empty, FrameworkBadge, StatusIcon, useToast, ListSkeleton } from "../components/ui";
-import { InsightsPage, ViewTabs } from "./Insights";
-import { SpecsPage } from "./Specs";
+import { Empty, StatusIcon, useToast, ListSkeleton } from "../components/ui";
 import { Button } from "../components/Button";
 import { useCan } from "../components/Access";
 import { ImportHint } from "../importLink";
@@ -20,7 +18,6 @@ export function AutomatedPage() {
   const [params, setParams] = useSearchParams();
   const filter = (params.get("filter") as Filter) || "all";
   const [search, setSearch] = useState(params.get("q") ?? "");
-  const [framework, setFramework] = useState("");
 
   const { data: projects } = useQuery({ queryKey: ["projects"], queryFn: () => api.get<Project[]>("/api/projects") });
   const key = projects?.find((p) => p.id === Number(pid))?.key;
@@ -47,27 +44,23 @@ export function AutomatedPage() {
     onError: (e: Error) => toast("error", e.message),
   });
 
-  const frameworks = useMemo(() => [...new Set((tests ?? []).map((t) => t.framework))], [tests]);
   const q = search.trim().toLowerCase();
   const matches = (t: AutomatedTest, f: Filter) =>
     (f === "all" ||
       (f === "unlinked" && !t.case_id) ||
       (f === "failing" && t.last_status === "failed") ||
-      (f === "flaky" && (t.flaky_count ?? 0) > 0)) &&
-    (!framework || t.framework === framework);
+      (f === "flaky" && (t.flaky_count ?? 0) > 0));
   const visible = (tests ?? []).filter((t) => matches(t, filter) && (!q || `${t.full_name} ${t.file}`.toLowerCase().includes(q)));
   const count = (f: Filter) => (tests ?? []).filter((t) => matches(t, f)).length;
   const linkedPct = tests?.length ? Math.round(((tests.length - (tests ?? []).filter((t) => !t.case_id).length) / tests.length) * 100) : 0;
 
-  if (params.get("view") === "insights") return <InsightsPage />;
+  if (params.get("view") === "insights" || params.get("view") === "specs") return <Navigate to={`/p/${pid}/automated`} replace />; // the old Insights and Specs tabs are gone
   if (params.get("view") === "requests") return <Navigate to={`/p/${pid}/requests`} replace />; // the old address of the Requests page, which has its own place since Dec 2
-  if (params.get("view") === "specs") return <SpecsPage />;
 
   return (
     <>
       <div className="topbar">
         <h1>Automated tests</h1>
-        <ViewTabs view="tests" />
         {tests && tests.length > 0 && <span className="faint" style={{ fontSize: "var(--fs-md)" }}>{linkedPct}% linked to cases</span>}
         <span className="spacer" />
         <div className="search">
@@ -95,12 +88,6 @@ export function AutomatedPage() {
           ))}
         </div>
         <span className="spacer" />
-        {frameworks.length > 1 && (
-          <select className="select" style={{ width: 150, height: 28 }} value={framework} onChange={(e) => setFramework(e.target.value)} aria-label="Framework">
-            <option value="">All frameworks</option>
-            {frameworks.map((f) => <option key={f} value={f}>{f}</option>)}
-          </select>
-        )}
       </div>
       <div className="content">
         {features?.linkSuggestions && !!tests?.some((t) => !t.case_id) && <SuggestionsPanel />}
@@ -120,10 +107,8 @@ export function AutomatedPage() {
               <tr>
                 <th style={{ width: 28 }} />
                 <th>Test</th>
-                <th>Framework</th>
+                <th>Spec file</th>
                 <th style={{ width: 280 }}>Linked case</th>
-                <th style={{ textAlign: "right" }}>Runs</th>
-                <th style={{ textAlign: "right" }}>Failures</th>
                 <th style={{ textAlign: "right" }}>Flaky</th>
                 <th style={{ textAlign: "right" }}>Avg time</th>
                 <th style={{ textAlign: "right" }}>Last seen</th>
@@ -135,9 +120,9 @@ export function AutomatedPage() {
                   <td><StatusIcon status={t.last_status} /></td>
                   <td style={{ maxWidth: 420 }}>
                     <div className="truncate" title={t.full_name}>{t.title}</div>
-                    <div className="faint truncate mono" style={{ fontSize: "var(--fs-sm)" }}>{[t.file, t.suite_path].filter(Boolean).join(" › ")}</div>
+                    {t.suite_path && <div className="faint truncate" style={{ fontSize: "var(--fs-sm)" }}>{t.suite_path}</div>}
                   </td>
-                  <td><FrameworkBadge framework={t.framework} /></td>
+                  <td style={{ maxWidth: 280 }}><div className="mono truncate" title={t.file}>{t.file}</div></td>
                   <td>
                     <div className="row" style={{ gap: 6, maxWidth: 280 }}>
                       {t.case_id && (
@@ -160,8 +145,6 @@ export function AutomatedPage() {
                       </label>
                     </div>
                   </td>
-                  <td className="tabular" style={{ textAlign: "right" }}>{t.run_count}</td>
-                  <td className="tabular" style={{ textAlign: "right", color: t.fail_count ? "var(--failed-fg)" : "var(--text-4)" }}>{t.fail_count || "–"}</td>
                   <td className="tabular" style={{ textAlign: "right", color: t.flaky_count ? "var(--flaky-fg)" : "var(--text-4)" }}>{t.flaky_count || "–"}</td>
                   <td className="tabular muted" style={{ textAlign: "right" }}>{formatDuration(t.avg_duration_ms)}</td>
                   <td className="muted" style={{ textAlign: "right" }}>{timeAgo(t.last_seen)}</td>

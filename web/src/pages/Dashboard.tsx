@@ -266,8 +266,8 @@ export function DashboardPage() {
             <div className="card">
               <div className="card-header" role="heading" aria-level={2} style={{ fontSize: "var(--fs-md)" }}>
                 <Sparkles size={14} /> Automate next
-                <Link to={`/p/${pid}/automated?view=insights`} style={{ margin: "-4px -6px -4px auto", padding: "4px 6px", color: "var(--accent-text)", fontSize: "var(--fs-sm)", fontWeight: 400 }}>
-                  {d.candidatesTotal > d.candidates.length ? `All ${d.candidatesTotal}` : "Insights"}
+                <Link to={`/p/${pid}/cases?filter=manual`} style={{ margin: "-4px -6px -4px auto", padding: "4px 6px", color: "var(--accent-text)", fontSize: "var(--fs-sm)", fontWeight: 400 }}>
+                  {d.candidatesTotal > d.candidates.length ? `All ${d.candidatesTotal}` : "Test cases"}
                 </Link>
               </div>
               {d.candidates.length === 0 ? (

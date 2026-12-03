@@ -450,7 +450,7 @@ Settings has six sections: **Agent access** (make and revoke the agent tokens of
 
 ## Own specs
 
-On **Automated tests, Specs** a tester can keep a copy of a Playwright spec, either pasted from the repo or written there. **TestBench does not run it, and your repo is the source:
+The Specs tab on Automated tests is gone (write specs in your editor; the agent writes them in discover). Copies kept earlier are still stored. A tester could keep a copy of a Playwright spec, either pasted from the repo or written there. **TestBench does not run it, and your repo is the source:
 this is a copy.** A spec has a file name, a status (**Draft** or **Ready**), an optional test case, its text, and a history of who changed what and when. You can rename it, change
 the text, status or test case, delete it, and download it as a plain file.
 
@@ -501,7 +501,7 @@ your data is kept safe.
 
 - **Re-run failed cases** (button in any run): starts a manual run with the failed and blocked cases, carrying over title, environment and
   sprint. For an automated run it uses the cases its failing tests are linked to.
-- **Automated tests → Insights**: flaky tests (needed a retry, or keep flipping between pass and fail) with a per-run strip, test time per
+- **Dashboard** (the Insights tab on Automated tests is gone): flaky tests (needed a retry, or keep flipping between pass and fail) with a per-run strip, test time per
   run, tests that are getting slower, and **Automate next**: manual cases without an automated test, ranked by priority, how often they
   are run by hand, how often they fail and whether they are smoke/regression cases. The top few also show on the dashboard.
 
