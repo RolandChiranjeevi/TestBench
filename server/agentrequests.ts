@@ -107,15 +107,31 @@ export function cleanOptions(input: unknown): RequestOptions {
 }
 
 /**
- * The repository and branch of a code-discover. The repository is a name the agent looks up in its own profile (`repos`, name to local path); the server knows no paths. The branch is
- * read as origin/<branch>, so it must be a plain git branch name: no `..`, no leading `-` or `/`, no `.lock` ending, nothing a shell or git would read as more than a name.
+ * The repository and branch of a code-discover. The repository is its address (https://host/owner/name, with or without .git, or git@host:owner/name), kept as `host/owner/name`.
+ * The agent finds the local clone through its own profile (`repos`, that key to a local path) and stops unless the clone's origin is the same repository; the server knows no paths
+ * and nothing is fetched. An address with a user name or password in it is refused: a secret does not belong in a request. The branch is read as origin/<branch>, so it must be a
+ * plain git branch name: no `..`, no leading `-` or `/`, no `.lock` ending, nothing a shell or git would read as more than a name.
  */
-export const REPO_NAME_RX = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const SEGMENT = "[A-Za-z0-9_][A-Za-z0-9._-]{0,99}";
+const HOST = "[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+";
+export const REPO_RX = new RegExp(`^${HOST}(/${SEGMENT}){2,5}$`);
+/** `host/owner/name` from an address, or null when it is not one. Lower-case host, no `.git`, no trailing slash. */
+export function repoKey(input: string): string | null {
+  const t = input.trim();
+  const m = /^https:\/\/([^/@\s]+)\/(.+?)(?:\.git)?\/?$/i.exec(t) ?? /^(?:ssh:\/\/)?git@([^/:@\s]+)[:/](.+?)(?:\.git)?\/?$/i.exec(t)
+    ?? /^([^/:@\s]+\.[^/:@\s]+)\/(.+?)(?:\.git)?\/?$/i.exec(t);
+  if (!m) return null;
+  const key = `${m[1].toLowerCase()}/${m[2]}`;
+  const parts = key.split("/");
+  if (parts[0] === "github.com" && parts.length !== 3) return null; // github.com/owner/name and nothing more: a pasted .../tree/main is not a repository
+  return REPO_RX.test(key) && !parts.some((x) => x === "." || x === "..") ? key : null;
+}
 export const BRANCH_RX = /^(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\.lock$)(?!.*[/.]$)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
 export function cleanCodeSource(repo: unknown, branch: unknown): { repo: string; branch: string } {
-  const r = typeof repo === "string" ? repo.trim() : "";
+  const r = typeof repo === "string" && repo.length <= 300 ? repoKey(repo) : null;
   const b = typeof branch === "string" ? branch.trim() : "";
-  if (!REPO_NAME_RX.test(r)) throw bad("A code-discover needs the repository name from the agent's profile: letters, digits, '.', '_' or '-', at most 64 characters");
+  if (typeof repo === "string" && /^https?:\/\/[^/]*@/i.test(repo.trim())) throw bad("The repository address cannot hold a user name or password. The agent reads a local clone");
+  if (!r) throw bad("A code-discover needs the repository address, for example https://github.com/owner/name, github.com/owner/name.git or git@github.com:owner/name.git");
   if (!BRANCH_RX.test(b)) throw bad("A code-discover needs a branch name, for example main or feature/login (letters, digits, '.', '_', '-' and '/')");
   return { repo: r, branch: b };
 }

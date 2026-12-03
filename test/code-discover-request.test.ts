@@ -18,32 +18,43 @@ const admin = { name: "Ada Admin", userId: null, mayWiden: true };
 const tester = { name: "Tess Tester", userId: null, mayWiden: false };
 const key = () => `C${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 const refused = (fn: () => unknown, status: number, text: RegExp) => assert.throws(fn, (e: unknown) => e instanceof AuditError && e.status === status && text.test(e.message), `${status} ${text}`);
-const ask = (projectId: number, repo: unknown = "shop-web", branch: unknown = "feature/login") => createRequest(projectId, { kind: "code-discover", repo, branch, name: "Login code" }, admin);
+const ask = (projectId: number, repo: unknown = "https://github.com/acme/shop-web.git", branch: unknown = "feature/login") => createRequest(projectId, { kind: "code-discover", repo, branch, name: "Login code" }, admin);
 const n = (sql: string, ...args: unknown[]) => db.prepare(sql).pluck().get(...args) as number;
 // Built in pieces, so that this file never holds a whole token in a row (the secret scan reads it too).
 const FAKE = ["gh", "p_", "Kq8rT1vXw3Lm9KpB4nYd6HsGc2Jf5RtYu7Io"].join("");
 
 describe("asking for a code-discover", () => {
-  it("is for an admin of the project, with a repository name and a branch, and no address", () => {
+  it("is for an admin of the project, with a repository address and a branch, and no web address", () => {
     const p = makeProject(key());
     const r = ask(p.id);
     assert.equal(r.kind, "code-discover");
-    assert.deepEqual(r.code, { repo: "shop-web", branch: "feature/login" });
+    assert.deepEqual(r.code, { repo: "github.com/acme/shop-web", branch: "feature/login" });
     assert.equal(r.targetUrl, "");
-    assert.deepEqual(listRequests(p.id).find((x) => x.id === r.id)?.code, { repo: "shop-web", branch: "feature/login" });
-    refused(() => createRequest(p.id, { kind: "code-discover", repo: "shop-web", branch: "main" }, tester), 403, /Only an admin/);
+    assert.deepEqual(listRequests(p.id).find((x) => x.id === r.id)?.code, { repo: "github.com/acme/shop-web", branch: "feature/login" });
+    refused(() => createRequest(p.id, { kind: "code-discover", repo: "https://github.com/acme/shop-web", branch: "main" }, tester), 403, /Only an admin/);
   });
 
-  it("refuses a repository name or branch that is more than a plain name", () => {
+  it("takes a repository address in its usual forms, and keeps it as host/owner/name", () => {
     const p = makeProject(key());
-    for (const repo of ["", "../shop", "-x", "a b", "shop/web", "a;rm", "x".repeat(65), 7]) refused(() => ask(p.id, repo), 400, /repository name/);
-    for (const branch of ["", "-x", "/main", "a..b", "a//b", "a.lock", "a/", "a.", "a b", "a;rm", "a@{1}", "x".repeat(201), null]) refused(() => ask(p.id, "shop-web", branch), 400, /branch name/);
-    for (const branch of ["main", "feature/login", "release-1.2", "user_x/fix.3"]) assert.equal(ask(p.id, "shop-web", branch).code?.branch, branch);
+    for (const repo of ["https://github.com/acme/shop-web", "https://GitHub.com/acme/shop-web/", "github.com/acme/shop-web.git", "git@github.com:acme/shop-web.git", "ssh://git@github.com/acme/shop-web.git"]) {
+      assert.equal(ask(p.id, repo).code?.repo, "github.com/acme/shop-web", repo);
+    }
+    assert.equal(ask(p.id, "https://gitlab.example.com/group/sub/app.git").code?.repo, "gitlab.example.com/group/sub/app", "a group in a group, on another host");
+  });
+
+  it("refuses an address with a password in it, and anything that is not a repository address", () => {
+    const p = makeProject(key());
+    refused(() => ask(p.id, ["https://x-access-token:", "abc123@github.com/acme/shop-web.git"].join("")), 400, /user name or password/);
+    for (const repo of ["", "shop-web", "http://github.com/acme/shop-web", "https://github.com/acme", "https://github.com/acme/shop-web/tree/main", "https://github.com/../shop", "https://github.com/-a/b", "https://github.com/a/b c", "https://localhost/a/b", "file:///tmp/repo", "x".repeat(301), 7]) {
+      refused(() => ask(p.id, repo), 400, /repository address/);
+    }
+    for (const branch of ["", "-x", "/main", "a..b", "a//b", "a.lock", "a/", "a.", "a b", "a;rm", "a@{1}", "x".repeat(201), null]) refused(() => ask(p.id, undefined, branch), 400, /branch name/);
+    for (const branch of ["main", "feature/login", "release-1.2", "user_x/fix.3"]) assert.equal(ask(p.id, undefined, branch).code?.branch, branch);
   });
 
   it("keeps a repository and branch to a code-discover", () => {
     const p = makeProject(key());
-    refused(() => createRequest(p.id, { kind: "discover", targetUrl: "http://localhost:3000/", repo: "shop-web" }, admin), 400, /only for a code-discover/);
+    refused(() => createRequest(p.id, { kind: "discover", targetUrl: "http://localhost:3000/", repo: "https://github.com/acme/shop-web" }, admin), 400, /only for a code-discover/);
   });
 });
 
@@ -71,7 +82,7 @@ describe("what a code-discover hands in", () => {
   it("names its plan's audit after the repository and branch, and has no run to finish with", () => {
     const { p, t, r } = taken();
     const made = createFinding(p.id, r.id, t, "127.0.0.1", findingBody.parse({ kind: "plan_item", title: "Log in with a locked account" })) as { auditId: number };
-    assert.equal(n("SELECT title FROM audits WHERE id = ?", made.auditId) as unknown, "Code discover shop-web @ feature/login");
+    assert.equal(n("SELECT title FROM audits WHERE id = ?", made.auditId) as unknown, "Code discover github.com/acme/shop-web @ feature/login");
     refused(() => completeRequest(p.id, r.id, t, { resultRunId: 1 }), 400, /has no run/);
     assert.equal(completeRequest(p.id, r.id, t, { note: "3 observations" }).status, "done");
   });
