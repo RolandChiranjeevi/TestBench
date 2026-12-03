@@ -15,7 +15,7 @@ import { casesInFolder, folderScope } from "../folders";
 import { CaseEditor } from "./CaseEditor";
 import { DetailPane } from "../components/DetailPane";
 import { NewRunModal } from "./Runs";
-import { FolderToSuiteModal, TemplateModal } from "./Templates";
+import { FolderToSuiteModal, TemplateModal, useTemplates } from "./Templates";
 
 // Words: the tree on this page is made of FOLDERS (the table and the routes are still called suites). A SUITE is a runnable group of cases: see Runs, Suites.
 import { LinkToRequirementModal } from "./Requirements";
@@ -60,6 +60,11 @@ function CasesList() {
 
   const { data: automatedTests } = useQuery({ queryKey: ["automated", pid], queryFn: () => api.get<AutomatedTest[]>(`/api/projects/${pid}/automated`) });
   const testsWithoutCase = automatedTests?.filter((t) => !t.case_id).length ?? 0;
+  const { data: templates = [] } = useTemplates();
+  const suiteRunId = params.get("suiteRun") ? Number(params.get("suiteRun")) : null;
+  const activeSuite = templates.find((t) => t.id === suiteRunId) ?? null; // a suite: a saved list of cases to run (a folder only says where a case lives)
+  const [suiteModal2, setSuiteModal2] = useState<"new" | "edit" | null>(null);
+  const [suiteRun, setSuiteRun] = useState(false);
   const [search, setSearch] = useState("");
   // The dashboard tiles link here with ?filter=failing, ?filter=manual and so on.
   const [filter, setFilter] = useState<Filter>(() => {
@@ -148,8 +153,8 @@ function CasesList() {
       if (suiteScope && !suiteScope.has(c.suite_id ?? -1)) return false;
       return true;
     });
-    return filterCases(inSuite, { tab: filter, onlyNew, onlyAgentDraft, search, projectKey: project?.key });
-  }, [cases, search, filter, onlyNew, onlyAgentDraft, suiteFilter, suiteScope, project?.key]);
+    return filterCases(inSuite, { tab: filter, onlyNew, onlyAgentDraft, inSuite: activeSuite ? new Set(activeSuite.caseIds) : null, search, projectKey: project?.key });
+  }, [cases, search, filter, onlyNew, onlyAgentDraft, suiteFilter, suiteScope, activeSuite, project?.key]);
 
   // Group by folder in tree order, with "No folder" last.
   const groups = useMemo(() => {
@@ -263,6 +268,17 @@ function CasesList() {
               <Inbox size={14} /> No folder <span className="count">{noSuiteCount}</span>
             </button>
           )}
+          <div className="row" style={{ margin: "14px 0 4px", padding: "0 8px 0 8px" }}>
+            <span className="section-label" style={{ margin: 0 }} title="A suite is a saved list of cases that you run. A case can be in several suites, and in one folder.">Suites</span>
+            <span className="spacer" />
+            <Button needs="tester" variant="ghost" size="sm" icon onClick={() => setSuiteModal2("new")} title="New suite" aria-label="New suite" style={{ width: 20, height: 20 }}><Plus size={13} /></Button>
+          </div>
+          {templates.length === 0 && <div className="faint" style={{ padding: "0 8px", fontSize: "var(--fs-sm)" }}>No suites yet. Tick cases and choose Save as suite.</div>}
+          {templates.map((t) => (
+            <button key={t.id} className={`tree-item${activeSuite?.id === t.id ? " active" : ""}`} data-suite-list={t.name} onClick={() => setParam("suiteRun", activeSuite?.id === t.id ? null : String(t.id))}>
+              <ClipboardList size={14} /> <span className="truncate">{t.name}</span> <span className="count">{t.case_count}</span>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -361,6 +377,17 @@ function CasesList() {
             </span>
           )}
         </div>
+        {activeSuite && (
+          <section aria-label="Suite filter" className="row" style={{ flexShrink: 0, gap: 8, flexWrap: "wrap", minHeight: 24, padding: "6px 16px 6px 20px", borderBottom: "1px solid var(--border)", fontSize: "var(--fs-md)" }}>
+            <ClipboardList size={13} aria-hidden="true" />
+            <span>Suite <strong>{activeSuite.name}</strong> · {activeSuite.case_count} {activeSuite.case_count === 1 ? "case" : "cases"}. A suite is a list you run; a case can be in several.</span>
+            <span className="row" style={{ gap: 6, marginLeft: "auto" }}>
+              <Button needs="tester" size="sm" onClick={() => setSuiteRun(true)}><Play size={12} /> Run</Button>
+              <Button needs="tester" size="sm" onClick={() => setSuiteModal2("edit")}><Pencil size={12} /> Edit</Button>
+              <Button variant="ghost" size="sm" onClick={() => setParam("suiteRun", null)}><X size={12} /> Clear</Button>
+            </span>
+          </section>
+        )}
         {cases && cases.length > 0 && (
           <section aria-label="New test cases" className="row" style={{ flexShrink: 0, gap: 8, flexWrap: "wrap", minHeight: 24, padding: "6px 16px 6px 20px", borderBottom: "1px solid var(--border)", fontSize: "var(--fs-md)" }}>
             {counts.new > 0
@@ -489,6 +516,11 @@ function CasesList() {
         />
       )}
       {folderToSuite && <FolderToSuiteModal folder={folderToSuite} onClose={() => setFolderToSuite(null)} />}
+      {suiteModal2 === "new" && <TemplateModal onClose={() => setSuiteModal2(null)} />}
+      {suiteModal2 === "edit" && activeSuite && <TemplateModal template={activeSuite} onClose={() => setSuiteModal2(null)} />}
+      {suiteRun && activeSuite && (
+        <NewRunModal template={activeSuite} onClose={() => setSuiteRun(false)} />
+      )}
     </div>
   );
 }

@@ -1116,7 +1116,7 @@ for (const who of Object.keys(TABS)) {
   // Folders: the tree is called Folders, the menu runs a folder and saves it as a suite (a copy), and a case says whether it is manual or automated.
   const folder = (await call("GET", `/api/projects/${A}/suites`, undefined, owner)).json.find((s) => s.case_count > 0);
   const c = await open("tester", `/p/${A}/cases`);
-  check("folders: the tree is called Folders, and nothing there is still called a suite", await eventually(async () => (await c.page.getByRole("heading", { name: "Folders", level: 2 }).count()) === 1 && (await c.page.locator(".suite-pane").getByText(/suite/i).count()) === 0));
+  check("folders: the tree is called Folders, no folder is called a suite, and the saved lists to run have their own Suites section", await eventually(async () => (await c.page.getByRole("heading", { name: "Folders", level: 2 }).count()) === 1 && (await c.page.locator(".suite-pane .tree-item:not([data-suite-list])").filter({ hasText: /suite/i }).count()) === 0 && (await c.page.locator(".suite-pane").getByText("Suites", { exact: true }).count()) === 1));
   check("folders: a case says whether it is manual or automated", await eventually(async () => (await c.page.locator(".list-row .chip", { hasText: /^Manual$/ }).count()) > 0 && (await c.page.locator(".list-row .chip", { hasText: /Automated|Manual \+ automated/ }).count()) > 0));
   const item = c.page.locator(".tree-item", { hasText: folder.name }).first();
   await item.hover();
