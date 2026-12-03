@@ -48,7 +48,7 @@ PLACEHOLDER_WORDS = re.compile(r"secret|example|fake|dummy|test|sample|placehold
 FLAW_RULES = [
     ("eval", re.compile(r"(?<![\w.])(?:eval|exec)\s*\(|\bnew\s+Function\s*\(")),
     ("debug-on", re.compile(r"\bdebug\s*[=:]\s*(?:True|true|1)\b|\bDEBUG\s*=\s*(?:True|true|1|[\"']true[\"'])")),
-    ("cors-any-origin", re.compile(r"Access-Control-Allow-Origin[\"']?\s*[\]:=,]\s*[\"']\*[\"']|\borigin\s*:\s*[\"']\*[\"']|CORS_(?:ALLOWED_)?ORIGINS?\s*=\s*[\[\"']*\*", re.I)),
+    ("cors-any-origin", re.compile(r"Access-Control-Allow-Origin[\"'\]]*\s*[:=,]?\s*[\"']?\*(?=[\"';\s)]|$)|\borigin\s*:\s*[\"']\*[\"']|CORS_(?:ALLOWED_)?ORIGINS?\s*=\s*[\[\"']*\*", re.I)),
     ("tls-check-off", re.compile(r"\bverify\s*=\s*False\b|rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*[\"']?0|InsecureSkipVerify\s*:\s*true|CURLOPT_SSL_VERIFYPEER\s*,\s*(?:false|0)")),
     ("plain-http", re.compile(r"[\"']http://(?!localhost\b|127\.|0\.0\.0\.0|\[::1\]|10\.|192\.168\.|(?:www\.)?example\.(?:com|org|net)\b|www\.w3\.org|schemas\.)[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
     ("hardcoded-password", re.compile(r"(?i)(?:passw(?:or)?d|pwd|secret_?key)[\"'\])]{0,3}\s*(?:==|=|:)\s*[\"'][^\"'\s]{3,}[\"']")),
@@ -95,6 +95,9 @@ class Stop(Exception):
     pass
 
 
+PROJECT = ""  # --project, when given, must be the profile the request was taken with
+
+
 def target():
     """(clone path, ref, repo key, branch) of the code-discover this session took, or Stop with why not."""
     cfg = find_config()
@@ -107,6 +110,8 @@ def target():
     code = mark.get("code") if isinstance(mark, dict) else None
     if mark.get("kind") != "code-discover" or not isinstance(code, dict):
         raise Stop("the taken request is not a code-discover")
+    if PROJECT and PROJECT != mark.get("project"):
+        raise Stop(f"the taken request is of the profile {mark.get('project')}, not {PROJECT}. Leave --project out: the request you took decides")
     if time.time() - float(mark.get("markedAt", 0)) > MARK_MAX_AGE:
         raise Stop("the request was taken more than 6 hours ago: give it back and take it again")
     key, branch = code.get("repo"), code.get("branch")
@@ -349,10 +354,13 @@ def main(argv):
     ap.add_argument("arg", nargs="?", default="")
     ap.add_argument("--start", type=int, default=1)
     ap.add_argument("--in", dest="folder", default="")
+    ap.add_argument("--project", default="")  # taken, so that a --project added out of habit does no harm; the marker decides which repository is read
     try:
         a = ap.parse_args(argv)
     except SystemExit:
         return 2
+    global PROJECT
+    PROJECT = a.project
     try:
         if a.action == "check":
             return do_check()
