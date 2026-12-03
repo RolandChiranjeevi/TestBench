@@ -1,16 +1,17 @@
 {
   "name": "testpilot",
   "version": "0.1.0",
-  "description": "TestPilot: work on the requests people make in TestBench (discover, re-run, run cases, load test) from any folder. The agent proposes, people decide.",
+  "description": "TestPilot: work on the requests people make in TestBench (discover, re-run, run cases, load test, code discover) from any folder. The agent proposes, people decide.",
   "skills": [
     "./.claude/skills/testpilot-requests",
     "./.claude/skills/testpilot-request-discover",
-    "./.claude/skills/testpilot-request-loadtest"
+    "./.claude/skills/testpilot-request-loadtest",
+    "./.claude/skills/testpilot-request-code-discover"
   ],
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Read|Write|Edit|mcp__.*",
+        "matcher": "Bash|Read|Write|Edit|Grep|Glob|mcp__.*",
         "hooks": [
           {
             "type": "command",

@@ -30,6 +30,7 @@ That works, and it is what the agent did in the verification of the chain ([agen
 
 ## Which to use
 
+- A **code discover** (a request of its own kind: one branch of a repository, read with the fixed tool `testpilot/tools/code_read.py`, secrets masked, nothing run, with **one** confirmation): `/testpilot-requests`, which hands it to `testpilot-request-code-discover`. There is no MCP path for it.
 - A **load test** (a request of its own kind, a bounded GET-only test of a local or private address, with **one** confirmation): `/testpilot-requests`, which hands it to `testpilot-request-loadtest`. **There is no MCP path for it**: the load is sent by a fixed tool, and the result goes in with `load-result` through the helper.
 - A **discover from a request** (a draft plan, test cases, observations and bug proposals, read-only, with **one** confirmation): `/testpilot-requests`, which hands it to `testpilot-request-discover`.
 - A **discover that may click and fill in forms** (made-up data, an address that is not production, you log in yourself, a log of every action, **one** confirmation): `/testpilot-requests`, which hands it to `testpilot-request-discover` in write mode when the request says *Act on the target* and the profile says `permissionMode: full`.

@@ -52,6 +52,7 @@ class QuestionsStandOutTests(unittest.TestCase):
         "testpilot-request-discover/modes/write.md": ["`` **Answer `yes`, `no` or `not sure`.** ``", "**Reply `yes` to go ahead. Anything else means `no`.**",
                                                       "`` **Log in in the browser window, then reply `go on`. Or reply `skip`.** ``"],
         "testpilot-request-loadtest/SKILL.md": ["`` **Answer `yes` or `no`.** ``", "**Reply `yes` to go ahead. Anything else means `no`.**"],
+        "testpilot-request-code-discover/SKILL.md": ["**Reply `yes` to go ahead. Anything else means `no`.**"],
         "testpilot-requests/SKILL.md": ["`` **Reply with the number of the request, or `none`.** ``", "`` **Reply `yes` to run it. Anything else means `no`.** ``"],
     }
 

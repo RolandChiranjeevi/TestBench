@@ -12,6 +12,7 @@ Work for the agent comes from TestBench as **requests** (Requests). You start it
 | discover | `.claude/skills/testpilot-request-discover/SKILL.md` | One confirmation, a read-only exploration, a test plan, draft test cases, observations and bug proposals, and optional spec files. |
 | discover (act on the target) | `.claude/skills/testpilot-request-discover/SKILL.md`, write mode (`modes/write.md`) | The same, but it may click and fill in forms with made-up data on an address that is not production. |
 | loadtest | `.claude/skills/testpilot-request-loadtest/SKILL.md` | One confirmation and a small, bounded load test with the fixed tool `testpilot/tools/loadtest.py`. |
+| code-discover | `.claude/skills/testpilot-request-code-discover/SKILL.md` | One confirmation; one branch of a repository read only with the fixed tool `testpilot/tools/code_read.py` (secrets masked, nothing run or written); secrets, known flaws, a test plan and draft test cases as findings. |
 
 They read `.claude/skills/testpilot/SKILL.md` (the boundaries and stop conditions) and `.claude/references/agent-rules.md`. Helpers they call: `bug-reporting`, `test-planning`, `visual-design-review` and `functional-test-runner`. `testpilot-security-review` is a separate skill that a request never starts.
 
