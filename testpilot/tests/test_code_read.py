@@ -51,7 +51,7 @@ class CodeRead(unittest.TestCase):
         (c / "config.py").write_text(f'import os\nTOKEN = os.environ.get("TOKEN")\nAWS = "{AWS}"\n')
         (c / "keys" / "deploy.pem").unlink()
         (c / ".env").write_text(f"OPENAI={OAI}\n")
-        (c / "app.py").write_text('x = eval(request.args["e"])\napp.run(debug=True)\nrequests.get("http://api.federation.org/x", verify=False)\nif request.json.get("password") == "hunter22": pass\nEXAMPLE = "tbrq_aaaaaaaaaaaaaaaaaaaaaaaaaaaa"\n')
+        (c / "app.py").write_text('x = eval(request.args["e"])\napp.run(debug=True)\nrequests.get("http://api.federation.org/x", verify=False)\nif request.json.get("password") == "hunter22": pass\nresp.headers["Access-Control-Allow-Origin"] = "*"\nEXAMPLE = "tbrq_aaaaaaaaaaaaaaaaaaaaaaaaaaaa"\n')
         sh(c, "git", "add", "-A")
         sh(c, "git", "commit", "-q", "-m", "two")
         sh(c, "git", "switch", "-q", "-c", "other")
@@ -110,7 +110,21 @@ class CodeRead(unittest.TestCase):
     def test_scan_finds_the_known_flaws(self):
         rc, out = self.run_tool("scan")
         flaws = {r["rule"] for r in self.rows(out) if r.get("kind") == "flaw"}
-        self.assertEqual(flaws, {"eval", "debug-on", "plain-http", "tls-check-off", "hardcoded-password"})
+        self.assertEqual(flaws, {"eval", "debug-on", "plain-http", "tls-check-off", "hardcoded-password", "cors-any-origin"})
+
+    def test_cors_any_origin_is_found_in_the_usual_forms(self):
+        rule = dict(code_read.FLAW_RULES)["cors-any-origin"]
+        for line in ('resp.headers["Access-Control-Allow-Origin"] = "*"', "res.setHeader('Access-Control-Allow-Origin', '*')", '"Access-Control-Allow-Origin": "*"',
+                     "cors({ origin: '*' })", 'CORS_ORIGINS = ["*"]', "header('Access-Control-Allow-Origin: *')", 'add_header Access-Control-Allow-Origin "*";'):
+            self.assertTrue(rule.search(line), line)  # live run #48: the first form was missed
+        for line in ('resp.headers["Access-Control-Allow-Origin"] = "https://shop.example"', 'Access-Control-Allow-Origin: *.shop.example'):
+            self.assertFalse(rule.search(line), line)
+
+    def test_a_project_given_out_of_habit_is_taken_only_when_it_is_the_one_the_request_was_taken_with(self):
+        self.assertEqual(self.run_tool("check", "--project", "p")[0], 0)
+        rc, out = self.run_tool("check", "--project", "other")
+        self.assertEqual(rc, 2)
+        self.assertIn("Leave --project out", out)
 
     def test_read_masks_and_numbers_lines_and_refuses_the_deny_list_and_paths_outside(self):
         rc, out = self.run_tool("read", "config.py")
@@ -191,6 +205,21 @@ class Skill(unittest.TestCase):
         import request_call
         note = re.search(r"<<'NOTE_END'\n(.+)\nNOTE_END", self.TEXT)[1]
         self.assertTrue(request_call.CODE_NOTE.fullmatch(note), note)
+
+    def test_no_command_of_the_skill_has_a_cd_a_chain_or_a_loop_and_the_skill_says_so(self):
+        for c in re.findall(r"^(python3 -I [^\n]*)$", self.TEXT, re.M):
+            self.assertNotRegex(c.replace("<<'NOTE_END'", ""), r"\bcd\b|;|&&|\||\bfor\b", c)
+        self.assertIn("no `cd` in front, no `;`, `&&` or `|`, no loop", self.TEXT)  # live run #48: every call came as cd ... && ..., and one as a for loop
+
+    def test_every_field_the_skill_lists_is_one_the_server_takes(self):
+        server = (ROOT / "server" / "agentfindings.ts").read_text()
+        table = re.search(r"\| `kind` \| Fields \|\n\|---\|---\|\n((?:\|.*\n)+)", self.TEXT)[1]
+        for row in table.strip().split("\n"):
+            kind, fields = re.match(r"\| `(\w+)` \| (.*) \|", row).groups()
+            for f in re.findall(r"(?<![\w\"])`([a-z][A-Za-z]+)`(?: \(| as|,| and|$)", fields):
+                if f in ("ref", "planItemRef") or f in ("low", "medium", "high", "critical", "info", "ready"):
+                    continue
+                self.assertRegex(server, rf"kind: z\.literal\(\"{kind}\"\)[^\n]*(\n[^\n]*){{0,3}}\b{f}\b", (kind, f))
 
     def test_the_skill_is_in_the_plugin(self):
         self.assertIn("./.claude/skills/testpilot-request-code-discover", json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["skills"])

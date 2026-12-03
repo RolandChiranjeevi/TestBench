@@ -33,6 +33,11 @@ It does not:
 - Approve or decide anything, or read `.env` or `.mcp.json` or touch the token. Only the helper does (`../testpilot-requests/SKILL.md`, step 2)
 
 **Several projects:** when the request's list row named a `project`, add `--project <project>` to every `request_call.py` call in this skill (`../testpilot-requests/SKILL.md`, "Several projects").
+`code_read.py` does not need it: it reads the repository of the request you took, whichever profile that was.
+
+**Run every command exactly as this file writes it, one command per call, from the folder you were started in:** no `cd` in front, no `;`, `&&` or `|`, no loop, nothing after it.
+A command that is not exactly one of the helpers' commands is not recognised as one, and the user is asked about it (or it is refused). To read several files, call `read` once for each.
+Do not look in this folder's own code or documents for how a tool or a finding works: what you need is in this file (step 5 lists the fields).
 
 ## 1. Read what there is
 
@@ -106,6 +111,17 @@ Before writing, ask what is already known, so that a second code discover of the
 ```bash
 python3 -I testpilot/tools/request_call.py known 47
 ```
+
+The fields of each kind (TestBench refuses a field that does not belong to the kind; leave out what you have nothing for):
+
+| `kind` | Fields |
+|---|---|
+| `observation` | `title` (at most 300), `severity` (`info`, `low`, `medium`, `high`, `critical`), `evidence`, `recommendation`, `source` (at most 300), `key` |
+| `plan_item` | `title` (at most 200), `type`, `risk`, `priority` (`low`, `medium`, `high`, `critical`), `readiness` (`ready` or `needs-clarification`), `preconditions`, `testData`, `steps` as `[string]`, `acceptanceCriteria`, `automation`, `requirements` as `[string]`, and `ref` (a name of its own in the file, not sent) |
+| `test_case` | `title`, `description`, `preconditions`, `priority`, `steps` as `[{"action", "expected"}]`, `key`, and `planItemRef` (the `ref` of a plan item before it in the file, not sent) |
+| `coverage_gap` | `description` (required, no `title`), `requirements` as `[string]` |
+
+A `key` is lower case, two or three parts joined by `:`, each of letters, digits, `.`, `_` and `-` (for example `secret:aws-access-key-id:config-py`).
 
 Write **one** file, `findings.json`, in the folder of this claim (at most 50 findings; split into `findings-2.json` and so on if there are more), as `{"findings": [ ... ]}`:
 
