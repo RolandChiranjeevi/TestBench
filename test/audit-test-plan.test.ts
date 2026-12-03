@@ -2,7 +2,7 @@ import "./env.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { db } from "../server/db.ts";
-import { makeProject } from "./helpers.ts";
+import { makeCase, makeProject } from "./helpers.ts";
 import { bagFromFiles } from "../server/importers/bag.ts";
 import { deleteAudit, getAuditPlan, importAuditPackage, listAudits, previewAuditDeletion } from "../server/audits.ts";
 import { createRequirement, getRequirement } from "../server/requirements.ts";
@@ -167,5 +167,21 @@ describe("test-plan.json in an audit package", () => {
     assert.throws(() => db.prepare("UPDATE audit_plan_items SET readiness = 'maybe' WHERE audit_id = ?").run(id), /CHECK constraint/);
     set(null);
     assert.equal(planOf(p).planItems[0].result, null, "a plan item carries no result until executions are imported");
+  });
+});
+
+describe("how far a plan item has come", () => {
+  it("each case made for a plan item says its status and what its last run said, and the plan item says none when no case exists", () => {
+    const p = proj();
+    run(p, file([item(), item({ sourceId: "TPI-002", title: "Another" })]));
+    const itemId = (src: string) => (db.prepare("SELECT id FROM audit_plan_items WHERE audit_id = ? AND source_id = ?").get(auditId(p), src) as { id: number }).id;
+    const c = makeCase(p.id, "A case for the plan item", { status: "ready" });
+    db.prepare("UPDATE cases SET plan_item_id = ? WHERE id = ?").run(itemId("TPI-001"), c.id);
+    const first = planOf(p).planItems.find((x) => x.sourceId === "TPI-001")!;
+    assert.deepEqual(first.cases.map((x) => [x.status, x.lastStatus]), [["ready", null]], "never run");
+    const runId = (db.prepare("INSERT INTO runs (project_id, title, kind, source) VALUES (?, 'R', 'manual', 'manual') RETURNING id").get(p.id) as { id: number }).id;
+    db.prepare("INSERT INTO results (run_id, case_id, status, executed_at) VALUES (?, ?, 'failed', '2026-01-01 00:00:00')").run(runId, c.id);
+    assert.equal(planOf(p).planItems.find((x) => x.sourceId === "TPI-001")!.cases[0].lastStatus, "failed");
+    assert.deepEqual(planOf(p).planItems.find((x) => x.sourceId === "TPI-002")!.cases, []);
   });
 });
