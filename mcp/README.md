@@ -70,7 +70,7 @@ A finding is never an approval. TestBench decides what it becomes, and the tool 
 | `kind` | Becomes | Fields |
 | --- | --- | --- |
 | `test_case` | a **draft** test case, marked as made by the agent (tag `agent-proposed`), in no folder | `title`, `description` (what the test does, what it verifies and why, not the steps again), `preconditions`, `priority`, `steps` as `[{action, expected}]`, and optionally `planItem` (see below) |
-| `bug_report` | a **proposed** bug report, with the agent's severity only as a suggestion | `title`, `description`, `steps` as `[string]`, `expected`, `actual`, `environment`, `url`, `severity` (`low` to `critical`) |
+| `bug_report` | a **proposed** bug report, with the agent's severity only as a suggestion | `title`, `description`, `steps` as `[string]` or `[{action, expected, actual}]` (a step can say what was expected and what happened there), `expected`, `actual`, `environment`, `url`, `severity` (`low` to `critical`) |
 | `observation` | an **observed** observation of the new kind *Exploratory* | `title`, `severity` (`info` to `critical`), `evidence`, `recommendation`, `source` |
 | `manual_test_suggestion` | a **proposed** manual test | `title`, `description`, `preconditions`, `priority`, `steps` as `[string]`, `expected`, `category` |
 | `plan_item` | a **proposed** plan item in the plan of the request | `title` (at most 200), `type`, `risk`, `priority`, `readiness` (`ready` or `needs-clarification`), `preconditions`, `testData`, `steps` as `[string]`, `acceptanceCriteria`, `automation`, `requirements` as `[string]` |

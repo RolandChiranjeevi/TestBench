@@ -291,6 +291,40 @@ describe("a requirement from the agent is a proposal, never a requirement", () =
   });
 });
 
+describe("the steps of a bug report from the agent say what was expected and what happened", () => {
+  const detail = async (id: number) => await ok<{ steps: string[]; stepRows: { action: string; expected: string; actual: string }[] }>(await person(`/api/bug-reports/${id}`, undefined, "GET"));
+
+  it("keeps a step as an action with its expected and actual text, and a plain string as just an action; the revision gets stepNotes only for the first", async () => {
+    const rid = await taken(a, tokenA);
+    const withNotes = await ok<{ id: number }>(await finding(tokenA, a, rid, { kind: "bug_report", title: "Zip accepts letters", steps: ["Open /checkout", { action: "Type letters in Zip", expected: "A refusal", actual: "It continued" }, "Press Continue"] }));
+    const plain = await ok<{ id: number }>(await finding(tokenA, a, rid, { kind: "bug_report", title: "Plain steps", steps: ["Open /", "Click"] }));
+    const d = await detail(withNotes.id);
+    assert.deepEqual(d.steps, ["Open /checkout", "Type letters in Zip", "Press Continue"], "steps stay the actions");
+    assert.deepEqual(d.stepRows, [{ action: "Open /checkout", expected: "", actual: "" }, { action: "Type letters in Zip", expected: "A refusal", actual: "It continued" }, { action: "Press Continue", expected: "", actual: "" }]);
+    assert.deepEqual((await detail(plain.id)).stepRows.map((r) => [r.expected, r.actual]), [["", ""], ["", ""]]);
+    const payload = (id: number) => JSON.parse(rows<{ payload: string }>("SELECT payload FROM bug_revisions WHERE bug_report_id = ? AND rev = 1", id)[0].payload);
+    assert.equal("stepNotes" in payload(withNotes.id), true);
+    assert.equal("stepNotes" in payload(plain.id), false, "no per-step text: the payload, and so its hash, is what it always was");
+  });
+
+  it("is edited through PATCH: steps as objects and strings, and a person's edit replaces the notes", async () => {
+    const rid = await taken(a, tokenA);
+    const bug = await ok<{ id: number }>(await finding(tokenA, a, rid, { kind: "bug_report", title: "Edit me", steps: [{ action: "One", expected: "x", actual: "y" }] }));
+    await ok(await person(`/api/bug-reports/${bug.id}`, { steps: ["One", { action: "Two", expected: "e2" }] }, "PATCH"));
+    assert.deepEqual((await detail(bug.id)).stepRows, [{ action: "One", expected: "", actual: "" }, { action: "Two", expected: "e2", actual: "" }]);
+    await ok(await person(`/api/bug-reports/${bug.id}`, { steps: ["Only an action"] }, "PATCH"));
+    assert.deepEqual((await detail(bug.id)).stepRows, [{ action: "Only an action", expected: "", actual: "" }], "no notes left: the stored list is empty");
+    assert.equal((await person(`/api/bug-reports/${bug.id}`, { steps: [{ action: "x", extra: "no" }] }, "PATCH")).status, 400);
+  });
+
+  it("refuses an object step with a field that does not belong, and makes nothing", async () => {
+    const rid = await taken(a, tokenA);
+    const before = rows("SELECT 1 FROM bug_reports WHERE project_id = ?", a).length;
+    assert.equal((await finding(tokenA, a, rid, { kind: "bug_report", title: "Bad", steps: [{ action: "x", status: "passed" }] })).status, 400);
+    assert.equal(rows("SELECT 1 FROM bug_reports WHERE project_id = ?", a).length, before);
+  });
+});
+
 describe("a refused finding leaves no trace", () => {
   it("answers 400 for a bad kind, an unknown field, a missing title and a bad value, 413 for a huge body, and counts nothing", async () => {
     const rid = await taken(a, tokenA);

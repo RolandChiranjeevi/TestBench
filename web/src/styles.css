@@ -623,3 +623,9 @@ button.plan-row:hover { background: var(--bg-hover); }
 .detail-body { padding: 20px 28px 40px; display: flex; flex-direction: column; gap: 18px; }
 .detail-body .field > p, .detail-body p.field-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .detail-body p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Steps of a bug: the table of a test case, with the number of text columns (action, expected, actual) set by what the bug has. */
+.steps.cols-1 .step, .steps.cols-1 .steps-head { grid-template-columns: 28px minmax(0, 1fr); }
+.steps.cols-3 .step, .steps.cols-3 .steps-head { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); }
+.step .cell { padding: 8px 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.step .cell + .cell { border-left: 1px solid var(--border); }

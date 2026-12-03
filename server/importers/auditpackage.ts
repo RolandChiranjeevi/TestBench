@@ -81,7 +81,8 @@ const bugSchema = z.object({
   sourceId: idText,
   title: z.string().trim().min(1).max(200),
   description: str(20000).default(""),
-  steps: z.array(str(1000)).max(50).default([]),
+  // A step is a string, or an object that also says what was expected and what happened at that step (server/bugsteps.ts).
+  steps: z.array(z.union([str(1000), z.object({ action: str(1000), expected: str(1000).default(""), actual: str(1000).default("") }).strict()])).max(50).default([]),
   expected: str(5000).default(""),
   actual: str(5000).default(""),
   environment: str(200).default(""),

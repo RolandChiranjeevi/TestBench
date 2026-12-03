@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { notesField, parseNotes, splitSteps, stepRows, stepsText, type StepInput, type StepNote } from "./bugsteps.ts";
 import { db, parseJson, UPLOAD_DIR } from "./db.ts";
 import { actorName, actorUserId } from "./actor.ts";
 import { addEvent, BUG_SOURCES, bugEvents, ciDetail, WORKFLOW_STATUSES, type WorkflowStatus } from "./ci.ts";
@@ -33,7 +34,7 @@ export interface ImportContext {
 }
 
 interface Payload {
-  title: string; description: string; steps: string[]; expected: string; actual: string; environment: string; url: string;
+  title: string; description: string; steps: string[]; stepNotes?: StepNote[]; expected: string; actual: string; environment: string; url: string;
   toolImpact: BugItem["toolImpact"] | null; agentSeverity: Sev | null; confidence: number | null; foundAt: string | null;
   agentReview: BugItem["agentReview"] | null; fingerprint: string; recurrenceOf: string;
   refs: { requirements: string[]; cases: string[]; tests: string[] };
@@ -68,8 +69,9 @@ export interface ImportSummary {
 const attKey = (path: string, sha: string | null) => `${path}\0${sha ?? ""}`;
 
 function payloadOf(b: BugItem, pkg: ParsedPackage): Payload {
+  const { steps, notes } = splitSteps(b.steps);
   return {
-    title: b.title, description: b.description, steps: b.steps, expected: b.expected, actual: b.actual, environment: b.environment, url: b.url,
+    title: b.title, description: b.description, steps, ...notesField(notes), expected: b.expected, actual: b.actual, environment: b.environment, url: b.url,
     toolImpact: b.toolImpact ?? null, agentSeverity: b.agentSeverity ?? null, confidence: b.confidence ?? null, foundAt: b.foundAt ?? null,
     agentReview: b.agentReview ?? null, fingerprint: b.fingerprint, recurrenceOf: b.recurrenceOf,
     refs: { requirements: [...new Set(b.refs.requirements)], cases: [...new Set(b.refs.cases)], tests: [...new Set(b.refs.tests)] },
@@ -289,9 +291,9 @@ export function importAuditPackage(bag: FileBag, ctx: ImportContext, opts: { dry
         }
       };
       const writeCopy = (bugId: number, p: Payload, rev: number) => {
-        db.prepare(`UPDATE bug_reports SET title = ?, description = ?, steps = ?, expected = ?, actual = ?, environment = ?, url = ?, tool_impact = ?, agent_severity = ?,
+        db.prepare(`UPDATE bug_reports SET title = ?, description = ?, steps = ?, step_notes = ?, expected = ?, actual = ?, environment = ?, url = ?, tool_impact = ?, agent_severity = ?,
             confidence = ?, agent_review = ?, found_at = ?, fingerprint = ?, recurrence_hint = ?, applied_rev = ?, latest_rev = ? WHERE id = ?`)
-          .run(p.title, p.description, JSON.stringify(p.steps), p.expected, p.actual, p.environment, p.url, p.toolImpact ? JSON.stringify(p.toolImpact) : null, p.agentSeverity,
+          .run(p.title, p.description, JSON.stringify(p.steps), JSON.stringify(p.stepNotes ?? []), p.expected, p.actual, p.environment, p.url, p.toolImpact ? JSON.stringify(p.toolImpact) : null, p.agentSeverity,
             p.confidence, p.agentReview ? JSON.stringify(p.agentReview) : null, toSqlDate(p.foundAt), p.fingerprint, p.recurrenceOf, rev, rev, bugId);
       };
       const addRevision = (bugId: number, rev: number, p: PlannedBug) =>
@@ -302,9 +304,9 @@ export function importAuditPackage(bag: FileBag, ctx: ImportContext, opts: { dry
         let bugId: number;
         if (p.action === "new") {
           const x = p.payload;
-          bugId = (db.prepare(`INSERT INTO bug_reports (project_id, audit_id, origin_audit_id, origin, source_id, title, description, steps, expected, actual, environment, url,
-              tool_impact, agent_severity, confidence, agent_review, found_at, fingerprint, recurrence_hint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-            .get(ctx.projectId, auditId, a.id, origin, p.sourceId, x.title, x.description, JSON.stringify(x.steps), x.expected, x.actual, x.environment, x.url,
+          bugId = (db.prepare(`INSERT INTO bug_reports (project_id, audit_id, origin_audit_id, origin, source_id, title, description, steps, step_notes, expected, actual, environment, url,
+              tool_impact, agent_severity, confidence, agent_review, found_at, fingerprint, recurrence_hint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+            .get(ctx.projectId, auditId, a.id, origin, p.sourceId, x.title, x.description, JSON.stringify(x.steps), JSON.stringify(x.stepNotes ?? []), x.expected, x.actual, x.environment, x.url,
               x.toolImpact ? JSON.stringify(x.toolImpact) : null, x.agentSeverity, x.confidence, x.agentReview ? JSON.stringify(x.agentReview) : null, toSqlDate(x.foundAt), x.fingerprint, x.recurrenceOf) as { id: number }).id;
           addRevision(bugId, 1, p);
           replaceRefs(bugId, p.refs);
@@ -504,8 +506,8 @@ export function getBugReport(id: number) {
     const rev = db.prepare("SELECT payload FROM bug_revisions WHERE bug_report_id = ? AND rev = ?").get(id, b.latest_rev) as { payload: string } | undefined;
     const p = rev ? json<Payload | null>(rev.payload, null) : null;
     if (p) {
-      const cur: Record<string, string> = { title: b.title, description: b.description, steps: json<string[]>(b.steps, []).join("\n"), expected: b.expected, actual: b.actual, environment: b.environment, url: b.url, agentSeverity: b.agent_severity ?? "" };
-      const next: Record<string, string> = { title: p.title, description: p.description, steps: p.steps.join("\n"), expected: p.expected, actual: p.actual, environment: p.environment, url: p.url, agentSeverity: p.agentSeverity ?? "" };
+      const cur: Record<string, string> = { title: b.title, description: b.description, steps: stepsText(json<string[]>(b.steps, []), parseNotes(b.step_notes)), expected: b.expected, actual: b.actual, environment: b.environment, url: b.url, agentSeverity: b.agent_severity ?? "" };
+      const next: Record<string, string> = { title: p.title, description: p.description, steps: stepsText(p.steps, p.stepNotes), expected: p.expected, actual: p.actual, environment: p.environment, url: p.url, agentSeverity: p.agentSeverity ?? "" };
       const have = new Set(attachments.filter((a) => a.active).map((a) => attKey(a.declared_path, a.sha256)));
       const want = new Set(p.evidence.map((e) => attKey(e.path, e.sha256)));
       pending = {
@@ -520,7 +522,7 @@ export function getBugReport(id: number) {
   const dupOf = b.duplicate_of_id ? (db.prepare("SELECT id, title FROM bug_reports WHERE id = ?").get(b.duplicate_of_id) as { id: number; title: string } | undefined) : undefined;
   return {
     id: b.id, projectId: b.project_id, sourceId: b.source_id, status: b.review_status as ReviewStatus, reviewedAt: b.reviewed_at, reviewedBy: (b.reviewed_by as string) || null, reviewNote: b.review_note, editedAt: b.edited_at,
-    title: b.title, description: b.description, steps: json<string[]>(b.steps, []), expected: b.expected, actual: b.actual, environment: b.environment, url: b.url,
+    title: b.title, description: b.description, steps: json<string[]>(b.steps, []), stepRows: stepRows(json<string[]>(b.steps, []), parseNotes(b.step_notes)), expected: b.expected, actual: b.actual, environment: b.environment, url: b.url,
     severity: {
       tool: json(b.tool_impact, null), agent: b.agent_severity, human: b.human_severity, effective: effective(b), source: severitySource(b),
       /** The person who decided it, when a decision exists. */
@@ -599,14 +601,18 @@ function decideSeverity(id: number, to: Sev | null, reason?: string) {
 }
 
 /** A human edits the working copy. The agent's version stays in the revisions; a later import will not overwrite this. */
-export function updateBugReport(id: number, patch: { title?: string; description?: string; steps?: string[]; expected?: string; actual?: string; environment?: string; url?: string; humanSeverity?: Sev | null; severityReason?: string }) {
+export function updateBugReport(id: number, patch: { title?: string; description?: string; steps?: StepInput[]; expected?: string; actual?: string; environment?: string; url?: string; humanSeverity?: Sev | null; severityReason?: string }) {
   exists(id);
   const sets: string[] = [];
   const args: unknown[] = [];
   for (const [col, v] of [["title", patch.title], ["description", patch.description], ["expected", patch.expected], ["actual", patch.actual], ["environment", patch.environment], ["url", patch.url]] as const) {
     if (v !== undefined) { sets.push(`${col} = ?`); args.push(v); }
   }
-  if (patch.steps !== undefined) { sets.push("steps = ?"); args.push(JSON.stringify(patch.steps)); }
+  if (patch.steps !== undefined) {
+    const { steps, notes } = splitSteps(patch.steps);
+    sets.push("steps = ?", "step_notes = ?");
+    args.push(JSON.stringify(steps), JSON.stringify(notes));
+  }
   if (!sets.length && patch.humanSeverity === undefined) throw new AuditError(400, "Nothing to change");
   db.transaction(() => {
     // The severity is a decision of its own: it is saved with who and why, and it does not count as an edit of the text (edited_at guards the text against a later import).
@@ -679,9 +685,9 @@ export function applyPendingUpdate(id: number) {
   const project = db.prepare("SELECT key FROM projects WHERE id = ?").get(b.project_id) as { key: string };
   const drop: string[] = [];
   db.transaction(() => {
-    db.prepare(`UPDATE bug_reports SET title = ?, description = ?, steps = ?, expected = ?, actual = ?, environment = ?, url = ?, tool_impact = ?, agent_severity = ?,
+    db.prepare(`UPDATE bug_reports SET title = ?, description = ?, steps = ?, step_notes = ?, expected = ?, actual = ?, environment = ?, url = ?, tool_impact = ?, agent_severity = ?,
         confidence = ?, agent_review = ?, found_at = ?, fingerprint = ?, recurrence_hint = ?, applied_rev = ? WHERE id = ?`)
-      .run(p.title, p.description, JSON.stringify(p.steps), p.expected, p.actual, p.environment, p.url, p.toolImpact ? JSON.stringify(p.toolImpact) : null, p.agentSeverity,
+      .run(p.title, p.description, JSON.stringify(p.steps), JSON.stringify(p.stepNotes ?? []), p.expected, p.actual, p.environment, p.url, p.toolImpact ? JSON.stringify(p.toolImpact) : null, p.agentSeverity,
         p.confidence, p.agentReview ? JSON.stringify(p.agentReview) : null, toSqlDate(p.foundAt), p.fingerprint, p.recurrenceOf, b.latest_rev, id);
     replaceRefs(id, resolveRefs(b.project_id, project.key, p.refs));
     const keep = new Set(p.evidence.map((e) => attKey(e.path, e.sha256)));

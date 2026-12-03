@@ -8,6 +8,7 @@ import { PRIORITIES } from "./shapes.ts";
 import { insertProposal } from "./reqproposals.ts";
 import { REQUIREMENT_KINDS } from "./requirements.ts";
 import { KEY_RX, lookUp } from "./agentdedupe.ts";
+import { notesField, splitSteps } from "./bugsteps.ts";
 
 /**
  * Findings from a test agent (AG-B): while an agent works on a discover request it took, it can hand in what it found, one finding at a time. A finding is only ever a
@@ -37,6 +38,8 @@ export const FINDING_KINDS = ["test_case", "bug_report", "observation", "manual_
 const text = (max: number) => z.string().max(max).default("");
 const title = z.string().trim().min(1).max(300);
 const steps = z.array(z.string().max(1000)).max(50).default([]);
+// A bug's steps may say, per step, what was expected and what happened there (server/bugsteps.ts); a plain string is just the action.
+const bugSteps = z.array(z.union([z.string().max(1000), z.object({ action: z.string().max(1000), expected: z.string().max(1000).default(""), actual: z.string().max(1000).default("") }).strict()])).max(50).default([]);
 // What the thing IS, so that the same thing found by a later request is not made twice (server/agentdedupe.ts). Optional: without it nothing is compared and a post is always made.
 const key = z.string().trim().regex(KEY_RX, "a key is lower case words joined by : and -, like cart:float-total").optional();
 
@@ -49,7 +52,7 @@ export const findingBody = z.discriminatedUnion("kind", [
     planItem: z.string().trim().min(1).max(50).optional(), key,
   }).strict(),
   z.object({
-    kind: z.literal("bug_report"), title, description: text(5000), steps, expected: text(2000), actual: text(2000), environment: text(200), url: text(2000),
+    kind: z.literal("bug_report"), title, description: text(5000), steps: bugSteps, expected: text(2000), actual: text(2000), environment: text(200), url: text(2000),
     severity: z.enum(["low", "medium", "high", "critical"]).optional(), key,
   }).strict(),
   z.object({
@@ -176,11 +179,12 @@ export function createFinding(projectId: number, requestId: number, token: { id:
       f.steps.forEach((s, i) => db.prepare("INSERT INTO case_steps (case_id, position, action, expected) VALUES (?, ?, ?, ?)").run(id, i, s.action, s.expected));
       made = { id, number: num, ...(f.planItem === undefined ? {} : { planItem: f.planItem }) };
     } else if (f.kind === "bug_report") {
-      const id = (db.prepare(`INSERT INTO bug_reports (project_id, audit_id, origin_audit_id, origin, source_id, title, description, steps, expected, actual, environment, url, agent_severity, source, fingerprint)
-          VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'agent_audit', ?) RETURNING id`)
-        .get(projectId, origin, JSON.stringify({ agentRequest: requestId, n }), sourceId, f.title, f.description, JSON.stringify(f.steps), f.expected, f.actual, f.environment, f.url, f.severity ?? null, f.key ?? "") as { id: number }).id;
+      const { steps: bugSteps, notes: bugNotes } = splitSteps(f.steps);
+      const id = (db.prepare(`INSERT INTO bug_reports (project_id, audit_id, origin_audit_id, origin, source_id, title, description, steps, step_notes, expected, actual, environment, url, agent_severity, source, fingerprint)
+          VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'agent_audit', ?) RETURNING id`)
+        .get(projectId, origin, JSON.stringify({ agentRequest: requestId, n }), sourceId, f.title, f.description, JSON.stringify(bugSteps), JSON.stringify(bugNotes), f.expected, f.actual, f.environment, f.url, f.severity ?? null, f.key ?? "") as { id: number }).id;
       const payload = {
-        title: f.title, description: f.description, steps: f.steps, expected: f.expected, actual: f.actual, environment: f.environment, url: f.url, toolImpact: null, agentSeverity: f.severity ?? null,
+        title: f.title, description: f.description, steps: bugSteps, ...notesField(bugNotes), expected: f.expected, actual: f.actual, environment: f.environment, url: f.url, toolImpact: null, agentSeverity: f.severity ?? null,
         confidence: null, foundAt: null, agentReview: null, fingerprint: f.key ?? "", recurrenceOf: "", refs: { requirements: [], cases: [], tests: [] }, evidence: [],
       };
       db.prepare("INSERT INTO bug_revisions (bug_report_id, rev, payload, content_hash) VALUES (?, 1, ?, ?)").run(id, JSON.stringify(payload), hashOf(payload));
