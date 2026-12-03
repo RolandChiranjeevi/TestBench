@@ -361,7 +361,7 @@ CREATE INDEX IF NOT EXISTS request_tokens_project ON request_tokens(project_id);
 CREATE TABLE IF NOT EXISTS agent_requests (
   id INTEGER PRIMARY KEY,
   project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL CHECK (kind IN ('discover', 'rerun', 'run', 'loadtest')),
+  kind TEXT NOT NULL CHECK (kind IN ('discover', 'rerun', 'run', 'loadtest', 'code-discover')),
   target_url TEXT NOT NULL DEFAULT '',
   environment TEXT NOT NULL DEFAULT '',
   note TEXT NOT NULL DEFAULT '',
@@ -871,16 +871,16 @@ CREATE TABLE agent_requests_new (
 }
 
 /**
- * The `loadtest` kind of agent request. A table made before it has a CHECK that refuses the kind, and SQLite cannot change a CHECK, so the table is rebuilt from its own stored
+ * A new kind of agent request (`loadtest`, then `code-discover`): `after` is the kind list as the previous kind left it, `kind` the one to add. A table made before it has a CHECK that refuses the kind, and SQLite cannot change a CHECK, so the table is rebuilt from its own stored
  * CREATE TABLE text with only that list changed. The columns are then exactly the old ones, in the old order (the ones added with ALTER included), so nothing can be forgotten, and
  * every row is copied with SELECT *. Foreign keys are off only while the table is swapped: other tables (cases.agent_request_id, agent_load_results) point at it by name and keep
- * pointing at the new one. It runs after every migration that adds columns to the table. A table that already allows `loadtest` is left alone.
+ * pointing at the new one. It runs after every migration that adds columns to the table. A table that already allows the kind is left alone.
  */
-function migrateAgentLoadtest(d: Database.Database) {
+function migrateAgentKind(d: Database.Database, after: string, kind: string) {
   const ddl = d.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'agent_requests'").pluck().get() as string | undefined;
-  if (!ddl || ddl.includes("'loadtest'")) return;
-  const next = ddl.replace(/^CREATE TABLE\s+"?agent_requests"?/i, "CREATE TABLE agent_requests_new").replace("'discover', 'rerun', 'run'", "'discover', 'rerun', 'run', 'loadtest'");
-  if (!next.includes("agent_requests_new") || !next.includes("'loadtest'")) throw new Error("Could not rebuild agent_requests: its table text is not as expected");
+  if (!ddl || ddl.includes(`'${kind}'`)) return;
+  const next = ddl.replace(/^CREATE TABLE\s+"?agent_requests"?/i, "CREATE TABLE agent_requests_new").replace(after, `${after}, '${kind}'`);
+  if (!next.includes("agent_requests_new") || !next.includes(`'${kind}'`)) throw new Error("Could not rebuild agent_requests: its table text is not as expected");
   d.pragma("foreign_keys = OFF");
   try {
     d.transaction(() => {
@@ -1472,7 +1472,8 @@ CREATE INDEX IF NOT EXISTS bug_events_bug ON bug_events(bug_report_id);`);
   migrateAgentRunKind(d);
   migrateAgentQueue(d);
   migrateAgentResults(d);
-  migrateAgentLoadtest(d);
+  migrateAgentKind(d, "'discover', 'rerun', 'run'", "loadtest");
+  migrateAgentKind(d, "'discover', 'rerun', 'run', 'loadtest'", "code-discover");
   migrateAgentSightings(d);
 
   // Make sure every sprint named on a run has a sprint record.

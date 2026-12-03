@@ -1940,7 +1940,7 @@ app.post("/api/agent/projects/:id/requirement-proposals", { bodyLimit: 2 * 1024 
 // A person asks an agent to look at a target (discover) or to run the failed automated tests of a run again. Testbench starts nothing: the request waits until an agent with a
 // request token takes it, and says when it is done. What the agent delivers comes in through the normal import and is `proposed` until a person decides.
 const requestBody = z.object({
-  kind: z.enum(["discover", "rerun", "run", "loadtest"]),
+  kind: z.enum(["discover", "rerun", "run", "loadtest", "code-discover"]),
   targetUrl: z.string().max(1000).optional(),
   environment: z.string().max(500).optional(),
   // What a person calls the request (checked by createRequest: one line, at most 60 characters). Data for the agent, like the note.
@@ -1955,6 +1955,9 @@ const requestBody = z.object({
   options: z.unknown().optional(),
   // A loadtest request: the parameters (checked by createRequest: enumerations and paths). A preselection and a ceiling for what the agent may report, never a permission.
   loadOptions: z.unknown().optional(),
+  // A code-discover request: the repository name from the agent's profile and the branch it reads as origin/<branch> (checked by createRequest: patterns only).
+  repo: z.string().max(200).optional(),
+  branch: z.string().max(500).optional(),
 });
 // For a run request the entry also names the run that was made and how many cases it holds; for the others it is as before.
 const requestAudit = (req: FastifyRequest, action: string, r: { id: number; projectId: number; kind: string; runId?: number | null; caseCount?: number; options?: { targetMode: string; gitMode: string; production: boolean } | null }, label = actorName(), userId: number | null = actorUserId()) =>

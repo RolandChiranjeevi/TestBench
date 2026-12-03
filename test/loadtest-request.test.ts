@@ -181,7 +181,7 @@ describe("the table of requests after the load test kind was added", () => {
     migrate(d);
     const ddl = d.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'agent_requests'").pluck().get() as string;
     d.pragma("foreign_keys = OFF");
-    d.exec(ddl.replace(/^CREATE TABLE\s+"?agent_requests"?/i, "CREATE TABLE agent_requests_old").replace(", 'loadtest'", ""));
+    d.exec(ddl.replace(/^CREATE TABLE\s+"?agent_requests"?/i, "CREATE TABLE agent_requests_old").replace(", 'loadtest', 'code-discover'", ""));
     d.exec("DROP TABLE agent_requests; ALTER TABLE agent_requests_old RENAME TO agent_requests; CREATE INDEX agent_requests_project ON agent_requests(project_id, status)");
     d.pragma("foreign_keys = ON");
     return d;
