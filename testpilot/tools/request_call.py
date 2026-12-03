@@ -42,7 +42,7 @@ KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,60}(:[a-z0-9][a-z0-9._-]{0,60}){1,2}") 
 DISCOVER_NOTE = re.compile(r"Discover done: \d+ plan items?, \d+ coverage gaps?, \d+ test cases?, \d+ observations?, \d+ bug reports?, \d+ screenshots?(?: added)?\. "
                            r"\d+ pages? looked at(?:, \d+ actions? taken)?(?:, \d+ spec files? on a local branch(?:, (?:pushed|not pushed))?)?\. \d+ seen again, \d+ possible duplicates?\.")
 # The done-note of a code-discover (.claude/skills/testpilot-request-code-discover, step 6): only counts and these words, so no secret, path or code can be put in it.
-CODE_NOTE = re.compile(r"Code discover done: \d+ secrets? \(\d+ only in history\), \d+ flaws?, \d+ observations?, \d+ test cases?, \d+ plan items?, \d+ coverage gaps?\. \d+ files? read\.")
+CODE_NOTE = re.compile(r"Code discover done: \d+ secrets? \(\d+ only in history\), \d+ flaws?, \d+ observations?, \d+ test cases?, \d+ plan items?, \d+ coverage gaps?\. \d+ files? read(?:, \d+ spec files? on a local branch(?:, (?:pushed|not pushed))?)?\.")
 PICTURE_LABELS = ("before", "bug")  # one picture taken before the step that fails, one when the bug shows (TestBench takes at most these two per bug report)
 PICTURE_MAX = 5 * 1024 * 1024  # the most TestBench takes for one picture
 FINDINGS_MAX = 50  # in one call: TestBench takes 300 findings a minute per token
@@ -156,7 +156,8 @@ def code_of(c):
     """The repository (host/owner/name) and branch of a code-discover, or None. Checked again by code_read.py before anything is read."""
     if not isinstance(c, dict) or not isinstance(c.get("repo"), str) or not isinstance(c.get("branch"), str):
         return None
-    return {"repo": re.sub(r"[^A-Za-z0-9._/-]", "", c["repo"])[:300], "branch": re.sub(r"[^A-Za-z0-9._/-]", "", c["branch"])[:200]}
+    return {"repo": re.sub(r"[^A-Za-z0-9._/-]", "", c["repo"])[:300], "branch": re.sub(r"[^A-Za-z0-9._/-]", "", c["branch"])[:200],
+            "gitMode": c.get("gitMode") if c.get("gitMode") in ("off", "local", "pr") else "off"}  # what the person chose for spec files: a preselection, never a permission
 
 
 def marked_kind(rid):
@@ -729,7 +730,7 @@ def call(a, key):
                         "Take out every other word and run complete again.")
         if a.action == "complete" and CONFIG and marked_kind(a.rid) == "code-discover" and not CODE_NOTE.fullmatch(payload["note"]):
             return fail("refused, nothing sent: a code-discover note is only the counts and the fixed words, exactly as in step 6 of the skill:\n"
-                        "  Code discover done: N secrets (N only in history), N flaws, N observations, N test cases, N plan items, N coverage gaps. N files read.\n"
+                        "  Code discover done: N secrets (N only in history), N flaws, N observations, N test cases, N plan items, N coverage gaps. N files read[, N spec files on a local branch[, pushed | not pushed]].\n"
                         "Take out every other word and run complete again.")
         if a.action == "complete":
             if a.result_run:

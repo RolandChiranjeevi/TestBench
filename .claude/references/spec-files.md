@@ -1,6 +1,6 @@
 # Spec files: how the agent writes them
 
-Read by `testpilot-request-discover` (both modes), in their step "Spec files". A spec file is a Playwright test that a person can review and run later. The agent
+Read by `testpilot-request-discover` (both modes), in their step "Spec files", and by `testpilot-request-code-discover` in its step 5b, which lists what differs for a spec written from code (paths only, and `request.get`/`request.head` to read the app's own API). A spec file is a Playwright test that a person can review and run later. The agent
 **never runs it**, and the only way it reaches git is `testpilot/tools/spec_git.py`, which writes a new file on a new **local** branch of the person's own checkout and, only in git mode `pr` (its `push` action), pushes that one branch and opens one pull request. Nothing else.
 
 ## When
