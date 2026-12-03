@@ -340,7 +340,7 @@ describe("a run request through the MCP tools", () => {
       // Findings are for a discover.
       const finding = await s.tool("testbench_create_finding", { request_id: asked.id, kind: "observation", title: "x" });
       assert.equal(finding.isError, true);
-      assert.match(text(finding), /Conflict: Findings can only be made for a discover request/);
+      assert.match(text(finding), /Conflict: Findings can only be made for a discover or code-discover request/);
 
       // It can be given back, and then waits again, with the run still waiting too.
       const back = await s.tool("testbench_update_request_status", { request_id: asked.id, status: "released", note: "no browser available" });
