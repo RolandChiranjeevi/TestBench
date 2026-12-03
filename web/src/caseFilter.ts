@@ -17,7 +17,7 @@ export const TAB_CONDITION: Record<CaseTab, (c: CaseSummary) => boolean> = {
 };
 /** Created in the last 7 days (the server decides, see server/newcases.ts). */
 export const isNew = (c: CaseSummary) => !!c.is_new;
-export interface CaseFilters { tab: CaseTab; onlyNew: boolean; /** An agent made it and nobody has marked it ready. */ onlyAgentDraft?: boolean; search: string; projectKey?: string }
+export interface CaseFilters { tab: CaseTab; onlyNew: boolean; /** An agent made it and nobody has marked it ready. */ onlyAgentDraft?: boolean; /** Only the cases of one suite (a saved list to run), by case id. */ inSuite?: ReadonlySet<number> | null; search: string; projectKey?: string }
 
 export function filterCases(cases: CaseSummary[], f: CaseFilters): CaseSummary[] {
   const q = f.search.trim().toLowerCase();
@@ -25,6 +25,7 @@ export function filterCases(cases: CaseSummary[], f: CaseFilters): CaseSummary[]
     if (!TAB_CONDITION[f.tab](c)) return false;
     if (f.onlyNew && !isNew(c)) return false;
     if (f.onlyAgentDraft && !isUnreviewedAgentDraft(c)) return false;
+    if (f.inSuite && !f.inSuite.has(c.id)) return false;
     if (!q) return true;
     return `${f.projectKey}-${c.number} ${c.title} ${c.tags.join(" ")}`.toLowerCase().includes(q);
   });

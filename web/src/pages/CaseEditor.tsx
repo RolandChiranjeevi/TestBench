@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, BookOpenCheck, Bot, Copy, Link2, Check, ChevronsUpDown, CircleDot, Folder, Lightbulb, ListChecks, Loader2, Plus, Trash2, X, TriangleAlert } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, BookOpenCheck, Bot, ClipboardList, Copy, Link2, Check, ChevronsUpDown, CircleDot, Folder, Lightbulb, ListChecks, Loader2, Plus, Trash2, X, TriangleAlert } from "lucide-react";
 import { api, timeAgo, type CaseDetail, type Priority, type Requirement, type Suite } from "../api";
 import { ConfirmModal, FrameworkBadge, Modal, PriorityIcon, PRIORITY_LABEL, StatusIcon, useToast } from "../components/ui";
 import { Button } from "../components/Button";
@@ -10,6 +10,7 @@ import { EditScope, useCan } from "../components/Access";
 import { AGENT_PROPOSED_TAG, isUnreviewedAgentDraft } from "../casePick";
 import { AutomationSuggestions } from "./AutomationSuggestions";
 import { AutomatedTestSteps } from "../components/TestSteps";
+import { useTemplates } from "./Templates";
 
 interface DraftStep { uid: string; id?: number; action: string; expected: string }
 interface Draft {
@@ -366,6 +367,8 @@ export function CaseEditor({ caseId, suites, onClose, onDeleted, onDuplicated }:
           ))}
         </section>
 
+        <InSuites caseId={caseId} />
+
         <section>
           <div className="section-label">
             <Bot size={13} /> Automation <span className="faint">{data.automated.length}</span>
@@ -507,5 +510,43 @@ function TagInput({ tags, onChange }: { tags: string[]; onChange: (t: string[]) 
         aria-label="Add tag"
       />
     </div>
+  );
+}
+
+/** The suites (saved lists to run) this case is in. A case is in one folder but can be in any number of suites. */
+function InSuites({ caseId }: { caseId: number }) {
+  const { pid } = useParams();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { data: templates = [] } = useTemplates();
+  const mine = templates.filter((t) => t.caseIds.includes(caseId));
+  const others = templates.filter((t) => !t.caseIds.includes(caseId));
+  const done = () => { for (const k of ["templates", "runs"]) qc.invalidateQueries({ queryKey: [k] }); };
+  const add = useMutation({ mutationFn: (id: number) => api.post(`/api/templates/${id}/cases`, { caseIds: [caseId] }), onSuccess: done, onError: (e: Error) => toast("error", e.message) });
+  const remove = useMutation({ mutationFn: (id: number) => api.del(`/api/templates/${id}/cases/${caseId}`), onSuccess: done, onError: (e: Error) => toast("error", e.message) });
+  if (templates.length === 0) return null;
+  return (
+    <section>
+      <div className="section-label"><ClipboardList size={13} /> In suites <span className="faint">{mine.length}</span></div>
+      <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
+        {mine.length === 0 && <span className="muted">Not in a suite.</span>}
+        {mine.map((t) => (
+          <span key={t.id} className="chip">
+            <Link to={`/p/${pid}/cases?suiteRun=${t.id}`} title="Show the cases of this suite">{t.name}</Link>
+            <EditScope>
+              <button className="btn ghost icon" style={{ width: 16, height: 16 }} aria-label={`Take this case out of ${t.name}`} title="Take it out of this suite" onClick={() => remove.mutate(t.id)}><X size={11} /></button>
+            </EditScope>
+          </span>
+        ))}
+        {others.length > 0 && (
+          <EditScope>
+            <select className="select" style={{ width: 150, height: 26 }} value="" aria-label="Add to suite" onChange={(e) => e.target.value && add.mutate(Number(e.target.value))}>
+              <option value="">Add to suite…</option>
+              {others.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </EditScope>
+        )}
+      </div>
+    </section>
   );
 }

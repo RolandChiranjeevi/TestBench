@@ -113,3 +113,19 @@ describe("the From agent proposal filter", () => {
     assert.deepEqual([counts.all, counts.manual, counts.unlinked], [2, 2, 1], "a deprecated case is not 'No requirement'");
   });
 });
+
+describe("the suite filter", () => {
+  it("keeps only the cases of the suite, in the list's order, and combines with a tab and the search", () => {
+    const p = proj();
+    const a = makeCase(p.id, "Login works");
+    const b = makeCase(p.id, "Logout works");
+    const c = makeCase(p.id, "Checkout");
+    const list = rows(p);
+    const suite = new Set([c.id, a.id]);
+    assert.deepEqual(titles(filterCases(list, { ...base, inSuite: suite })), ["Login works", "Checkout"], "the list's order, not the order of the suite");
+    assert.deepEqual(titles(filterCases(list, { ...base, inSuite: suite, search: "login" })), ["Login works"]);
+    assert.deepEqual(titles(filterCases(list, { ...base, inSuite: new Set() })), [], "an empty suite shows nothing, not everything");
+    assert.deepEqual(titles(filterCases(list, { ...base, inSuite: null })), ["Login works", "Logout works", "Checkout"], "no suite chosen shows all");
+    assert.equal(b.id > 0, true);
+  });
+});
