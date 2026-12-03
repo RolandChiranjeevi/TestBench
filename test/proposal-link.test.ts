@@ -2,7 +2,7 @@ import "./env.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { db } from "../server/db.ts";
-import { makeCase, makeProject } from "./helpers.ts";
+import { makeCase, makeProject, undraftManual } from "./helpers.ts";
 import { bagFromFiles } from "../server/importers/bag.ts";
 import { importAuditPackage } from "../server/audits.ts";
 import { createCaseFromProposal, getManualTest, reviewManualTest } from "../server/manualtests.ts";
@@ -20,6 +20,7 @@ function proposals(p: { id: number; key: string }, sourceIds: string[]) {
   f.set("bugs.json", Buffer.from(JSON.stringify({ version: 1, bugs: [] })));
   f.set("manual-tests.json", Buffer.from(JSON.stringify({ version: 1, tests: sourceIds.map((s) => ({ sourceId: s, title: `Proposal ${s}`, description: "d", preconditions: "", steps: ["Do"], expected: "Ok", priority: "high", category: "functional" })) })));
   importAuditPackage(bagFromFiles(f), { projectId: p.id, source: "upload" });
+  undraftManual(p.id); // the proposal as it was: waiting, no case
   return Object.fromEntries((db.prepare("SELECT id, source_id FROM manual_tests WHERE project_id = ?").all(p.id) as { id: number; source_id: string }[]).map((m) => [m.source_id, m.id]));
 }
 

@@ -289,7 +289,7 @@ viewports, security and privacy, business rule, usability) and an optional stabl
 **An import never approves anything:** new requirements land as **drafts** (whatever status the file gives them, except retired), with who ran the import, when, and the file's name; a requirement that already exists keeps its status and its approver (a file can retire it, not approve it). A banner on the Requirements page then offers **Review and approve N requirements**, where you read the list, untick any you do not want yet, and approve the rest: you are recorded as the approver (with your account), and the audit log notes how many. Drafts are not counted as requirements and are not given to an agent.
 and download the active ones for an agent (**For the agent**, or `GET /api/projects/<id>/agent/requirements`). The Requirements page also shows
 which requirements have no test, have open bugs, or were not named by the latest audit run, counting only what a person has accepted. An agent
-can use requirements to choose tests and to propose manual tests (they arrive in **Agent proposals**; accept one and **Create test case** to run it in Runs), but can never mark a requirement as met. See [docs/requirements.md](docs/requirements.md).
+can use requirements to choose tests and to propose manual tests (they arrive as draft test cases under **Agent drafts**; mark one ready to run it in Runs), but can never mark a requirement as met. See [docs/requirements.md](docs/requirements.md).
 
 ## Creating Linear issues
 
@@ -409,29 +409,23 @@ get their rows in different ways. Nothing is stored for it: it is worked out eac
 | List | A row is New when | It stops being New when |
 | --- | --- | --- |
 | Bug reports | its first CI occurrence came with the project's latest CI run, or its first version came with the project's latest audit import | a newer CI run or audit import arrives, also one that found nothing new |
-| Agent proposals | its first version came with the project's latest audit import that carried a `manual-tests.json` | a newer import with proposals arrives; an import without that file changes nothing |
 | Test cases | `cases.created_at` is within the last 7 days | seven days have passed |
 
 - **Test cases are time-based on purpose.** A case is made by a person (by hand, as a copy, or from an accepted proposal), never by a CI run or an import,
   so there is no run it first appeared in. The window is `NEW_CASE_WINDOW_DAYS` (7) in `server/newcases.ts`, read against the current time.
 - Only `created_at` counts. Editing a case (`updated_at`) never makes it New, a copy is New because it gets its own `created_at`, and demo-seeded cases
   follow the same rule.
-- A bug or proposal stays New whatever its review status. A case made from a proposal is New by its own `created_at`, not by when the proposal was imported.
-- Bug reports and Agent proposals start with a line for the latest run or import and an "N new" button that shows just those rows; Test cases have the
+- A bug stays New whatever its review status. A case made from an agent proposal is New by its own `created_at`.
+- Bug reports start with a line for the latest run or import and an "N new" button that shows just those rows; Test cases have the
   same line and a **New** switch. Hover a **New** marker to see what it refers to. The rules for bugs and proposals in detail: [docs/ci-integration.md](docs/ci-integration.md).
 
 ## Test cases from agent proposals
 
-On **Agent proposals**, accept a proposal and press **Create test case**. The case is added to the project (status *ready*, no suite, with the proposal's steps),
-and applying a newer version of the proposal later updates the text of that case. One proposal makes one case; a second try is refused.
-
-- **The link** is stored on the proposal, in `manual_tests.case_id`. The case itself has no origin column, so "from an agent proposal" means that a row of
-  `manual_tests` points at it.
-- **On Test cases** a case made from a proposal has a **proposal** chip, and the **From agent proposal** switch (with its count) shows just those cases.
-  The switch combines with **New**, with the tabs (All, Manual only, Automated, Failing, No requirement) and with the search, and never changes the order.
-  The count and the filter use the same condition.
-- **Deleting the case** sets `case_id` back to empty (`ON DELETE SET NULL`). The proposal keeps its review status, and because it has no case any more, a
-  new case can be made from it.
+A manual test the agent proposes (a `manual_test_suggestion` finding, or a test in `manual-tests.json`) is a **draft test case** from the moment it arrives: no suite, status
+*draft*, the tag `agent-proposed` and its category as a tag, its steps with the expected result on the last one, linked to the requirements it names. On **Test cases** the
+**Agent drafts** switch (with its count, also beside Test cases in the menu) shows the drafts nobody has marked ready. Read one, change it, and mark it **ready**: only then it counts
+as coverage and the picker's "Select all" takes it. The same test again (same `sourceId`) is seen again and changes nothing; a newer text is not kept waiting. The old address
+`/manual-tests` opens Test cases with the switch on. Proposals that waited on the old Agent proposals page were turned into draft cases once, at the first start after the change.
 
 ## Navigation
 
@@ -449,7 +443,6 @@ each page is its keyboard shortcut.
 | 6 | Bug reports | Findings |
 | 7 | Observations | Findings |
 | 8 | Requests | Agent |
-| 9 | Agent proposals | Agent |
 | e | Sprint reports | More |
 | s | Settings | More |
 

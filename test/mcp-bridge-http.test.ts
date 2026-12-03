@@ -260,7 +260,7 @@ describe("hand in findings through the MCP tool", () => {
       assert.equal(caseRow.created_by_agent_token_id, rows<{ id: number }>("SELECT id FROM request_tokens WHERE name = 'claude-a'")[0].id);
       assert.deepEqual(rows<{ review_status: string; audit_id: number | null; origin_audit_id: string; human_severity: string | null }>("SELECT review_status, audit_id, origin_audit_id, human_severity FROM bug_reports WHERE id = ?", bug.id), [{ review_status: "proposed", audit_id: null, origin_audit_id: `$agent-${req.id}`, human_severity: null }]);
       assert.deepEqual(rows<{ kind: string; status: string; audit_id: number | null }>("SELECT kind, status, audit_id FROM observations WHERE id = ?", ob.id), [{ kind: "exploratory", status: "observed", audit_id: null }]);
-      assert.deepEqual(rows<{ review_status: string; category: string }>("SELECT review_status, category FROM manual_tests WHERE id = ?", man.id), [{ review_status: "proposed", category: "accessibility" }]);
+      assert.deepEqual(rows<{ review_status: string; category: string; has_case: number }>("SELECT review_status, category, case_id IS NOT NULL AS has_case FROM manual_tests WHERE id = ?", man.id), [{ review_status: "accepted", category: "accessibility", has_case: 1 }], "a manual test suggestion is a draft case at once");
 
       // what a person sees: the observation under Exploratory, the case as a draft with the agent's mark
       const seen = await ok<{ items: { title: string; kind: string }[] }>(await person(`/api/projects/${a}/observations?kind=exploratory`, undefined, "GET"));

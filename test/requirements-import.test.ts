@@ -2,7 +2,7 @@ import "./env.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { db } from "../server/db.ts";
-import { makeCase, makeProject } from "./helpers.ts";
+import { makeCase, makeProject, undraftManual } from "./helpers.ts";
 import { bagFromFiles } from "../server/importers/bag.ts";
 import { importAuditPackage, reviewBugReport } from "../server/audits.ts";
 import { agentRequirements } from "../server/agentexport.ts";
@@ -204,6 +204,7 @@ describe("the requirements an agent reads", () => {
     f.set("bugs.json", Buffer.from(JSON.stringify({ version: 1, bugs: [{ sourceId: "bug-1", title: "Card fails", refs: { requirements: ["CHK-001"] } }] })));
     f.set("manual-tests.json", Buffer.from(JSON.stringify({ version: 1, tests: [{ sourceId: "t1", title: "Pay", steps: ["Pay"], expected: "Paid", priority: "high", category: "functional", refs: { requirements: ["REQ-1"] } }] })));
     importAuditPackage(bagFromFiles(f), { projectId: p.id, source: "upload" });
+    undraftManual(p.id); // the proposal as it was: waiting, no case
     let c = agentRequirements(p.id).requirements[0].coverage;
     assert.deepEqual([c.manualTestsProposed, c.manualTestsAccepted, c.hasTest, c.openBugs, c.proposedBugs], [1, 0, false, 0, 1], "proposals are shown but do not count");
     assert.equal(requirementCoverage(p.id).summary.withoutTest, 1);
@@ -227,7 +228,10 @@ describe("coverage of requirements", () => {
     f.set("manifest.json", Buffer.from(JSON.stringify({ format: "testbench-audit-package", version: 1, audit: { id: "a1", project: p.key }, files: [], parts: {} })));
     f.set("bugs.json", Buffer.from(JSON.stringify({ version: 1, bugs: [{ sourceId: "b", title: "B", refs: { requirements: reqs } }] })));
     f.set("manual-tests.json", Buffer.from(JSON.stringify({ version: 1, tests: [{ sourceId: "t", title: "T", steps: ["x"], expected: "y", priority: "low", category: "functional", refs: { requirements: reqs } }] })));
-    return importAuditPackage(bagFromFiles(f), { projectId: p.id, source: "upload" });
+    const first = (db.prepare("SELECT COUNT(*) AS n FROM manual_tests WHERE project_id = ?").get(p.id) as { n: number }).n === 0;
+    const r = importAuditPackage(bagFromFiles(f), { projectId: p.id, source: "upload" });
+    if (first) undraftManual(p.id); // the proposal as it was: waiting, no case (a later run of the same audit finds it and changes nothing)
+    return r;
   };
 
   it("tells which requirements have no test, have open bugs, or were not referenced by the latest audit run", () => {

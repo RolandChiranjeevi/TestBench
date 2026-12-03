@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ChevronDown, FlaskConical, Menu, Plus, ShieldCheck, Sparkles, UserRound } from "lucide-react";
-import { api, parseDate, timeAgo, type BackupInfo, type Project } from "./api";
+import { api, parseDate, timeAgo, type BackupInfo, type CaseSummary, type Project } from "./api";
+import { isUnreviewedAgentDraft } from "./casePick";
 import { ConfirmProvider, Empty, Modal, ToastProvider, useHotkeys, useToast } from "./components/ui";
 import { CasesPage } from "./pages/Cases";
 import { RequirementsPage } from "./pages/Requirements";
@@ -18,7 +19,6 @@ import { applyTheme } from "./theme";
 import { NAV_SHORTCUTS } from "./shortcuts";
 import { SidebarNav } from "./components/SidebarNav";
 import { BugReportsPage } from "./pages/BugReports";
-import { ManualTestsPage } from "./pages/ManualTests";
 import { TestPlanPage } from "./pages/TestPlan";
 import { ObservationsPage } from "./pages/Observations";
 import { useObservationSummary } from "./observations";
@@ -213,8 +213,9 @@ function ProjectLayout() {
   // How many reports from test agents wait for a decision (the same query the Bug reports page uses for its default tab).
   const { data: proposedBugs } = useQuery({ queryKey: ["bug-reports", pid, "proposed"], queryFn: () => api.get<{ counts: Record<string, number> }>(`/api/projects/${pid}/bug-reports?status=proposed`), staleTime: 30_000, enabled: !!pid });
 
-  // Proposals (manual test cases) from the agent that wait for a decision.
-  const { data: proposedManual } = useQuery({ queryKey: ["manual-tests", pid, "proposed"], queryFn: () => api.get<{ counts: Record<string, number> }>(`/api/projects/${pid}/manual-tests?status=proposed`), staleTime: 30_000, enabled: !!pid });
+  // Test cases an agent made that nobody has marked ready: the same list the Test cases page loads, counted.
+  const { data: caseList } = useQuery({ queryKey: ["cases", pid], queryFn: () => api.get<CaseSummary[]>(`/api/projects/${pid}/cases`), staleTime: 30_000, enabled: !!pid });
+  const agentDrafts = (caseList ?? []).filter(isUnreviewedAgentDraft).length;
 
   // Requirement proposals from the agent that wait for a person (the same query the Requirements page uses for its Proposals tab).
   const { data: proposedReqs } = useQuery({ queryKey: ["requirement-proposals", pid, "badge"], queryFn: () => api.get<{ counts: Record<string, number> }>(`/api/projects/${pid}/requirement-proposals?status=proposed`), staleTime: 30_000, enabled: !!pid });
@@ -228,7 +229,7 @@ function ProjectLayout() {
 
   // The numbers beside some pages: what waits for a decision, and what is still active.
   const navCounts = {
-    "manual-tests": { n: proposedManual?.counts.proposed ?? 0, meaning: "waiting for review" },
+    cases: { n: agentDrafts, meaning: "agent drafts waiting for review" },
     requirements: { n: proposedReqs?.counts.proposed ?? 0, meaning: "proposals waiting for review" },
     observations: { n: obsSummary?.active ?? 0, meaning: "active" },
     bugs: { n: proposedBugs?.counts.proposed ?? 0, meaning: "waiting for review" },
@@ -359,7 +360,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="requests" element={<RequestsPage />} />
               <Route path="import" element={<Navigate to="../settings/import" replace />} />
               <Route path="bugs" element={<BugReportsPage />} />
-              <Route path="manual-tests" element={<ManualTestsPage />} />
+              <Route path="manual-tests" element={<Navigate to="../cases?drafts=1" replace />} /> {/* the old address of Agent proposals: they are draft test cases now */}
               <Route path="test-plan" element={<TestPlanPage />} />
               <Route path="observations" element={<ObservationsPage />} />
             </Route>

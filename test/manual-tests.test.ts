@@ -2,13 +2,14 @@ import "./env.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { db } from "../server/db.ts";
-import { makeCase, makeProject } from "./helpers.ts";
+import { makeCase, makeProject, undraftManual } from "./helpers.ts";
 import { bagFromFiles } from "../server/importers/bag.ts";
 import { PackageError } from "../server/importers/auditpackage.ts";
 import { deleteAudit, importAuditPackage } from "../server/audits.ts";
 import { createRequirement } from "../server/requirements.ts";
+import { approveImported, importRequirements } from "../server/reqimport.ts";
 import {
-  applyManualUpdate, deleteManualTest, getManualTest, ignoreManualUpdate, listManualTests, reviewManualTest, updateManualTest,
+  applyManualUpdate, deleteManualTest, draftCasesForWaitingSuggestions, getManualTest, ignoreManualUpdate, listManualTests, reviewManualTest, updateManualTest,
 } from "../server/manualtests.ts";
 
 let n = 0;
@@ -32,7 +33,8 @@ function files(p: { key: string }, tests: unknown[] | undefined, o: { project?: 
   else if (tests) f.set("manual-tests.json", Buffer.from(JSON.stringify({ version: 1, tests })));
   return bagFromFiles(f);
 }
-const run = (p: { id: number; key: string }, tests: unknown[] | undefined, o: Parameters<typeof files>[2] = {}) => importAuditPackage(files(p, tests, o), { projectId: p.id, source: "upload" });
+const legacy = <T,>(p: { id: number }, f: () => T): T => { const r = f(); undraftManual(p.id); return r; }; // the old way: a proposal waits, no case yet
+const run = (p: { id: number; key: string }, tests: unknown[] | undefined, o: Parameters<typeof files>[2] = {}) => legacy(p, () => importAuditPackage(files(p, tests, o), { projectId: p.id, source: "upload" }));
 const idOf = (p: { id: number }, sourceId: string) => (db.prepare("SELECT id FROM manual_tests WHERE project_id = ? AND source_id = ?").get(p.id, sourceId) as { id: number }).id;
 const revs = (id: number) => count("SELECT COUNT(*) AS n FROM manual_test_revisions WHERE manual_test_id = ?", id);
 
@@ -82,6 +84,36 @@ describe("a package with manual tests", () => {
   });
 });
 
+describe("a suggestion is a draft test case at once", () => {
+  it("an import makes a draft case per new test (agent-proposed, category and WCAG tags, steps with the expected result last, linked to the requirement it names) and marks the row taken in", () => {
+    const p = proj();
+    run(p, undefined); // nothing yet
+    importRequirements(p.id, JSON.stringify({ format: "testbench-requirements", version: 1, project: p.key, requirements: [{ id: "CHK-A11Y", title: "Keyboard users can pay", kind: "accessibility", wcag: ["2.4.3"] }] }));
+    approveImported(p.id);
+    importAuditPackage(files(p, [base({ refs: { requirements: ["CHK-A11Y"] } })]), { projectId: p.id, source: "upload" });
+    const m = db.prepare("SELECT * FROM manual_tests WHERE project_id = ? AND source_id = 'focus-order'").get(p.id) as Record<string, any>;
+    const c = db.prepare("SELECT * FROM cases WHERE id = ?").get(m.case_id) as Record<string, any>;
+    assert.deepEqual([c.status, c.created_by, c.dedupe_key, m.review_status], ["draft", "agent", `manual:${m.origin_audit_id}:focus-order`, "accepted"]);
+    assert.ok(JSON.parse(c.tags).includes("agent-proposed"));
+    const steps = db.prepare("SELECT expected FROM case_steps WHERE case_id = ? ORDER BY position").all(c.id) as { expected: string }[];
+    assert.equal(steps.at(-1)?.expected, base().expected, "the expected result is on the last step");
+    assert.equal(count("SELECT COUNT(*) AS n FROM requirement_cases WHERE case_id = ?", c.id), 1, "linked to the requirement it names");
+  });
+
+  it("the start-up step turns the suggestions that waited into draft cases, once, and leaves a dismissed one alone", () => {
+    const p = proj();
+    run(p, [base(), base({ sourceId: "second", title: "Second" }), base({ sourceId: "third", title: "Third" })]); // as they were: waiting, no case
+    reviewManualTest(idOf(p, "third"), "rejected");
+    db.prepare("DELETE FROM app_settings WHERE key = 'manual_suggestions_drafted'").run();
+    draftCasesForWaitingSuggestions();
+    assert.equal(count("SELECT COUNT(*) AS n FROM cases WHERE project_id = ?", p.id), 2);
+    assert.equal(count("SELECT COUNT(*) AS n FROM manual_tests WHERE project_id = ? AND case_id IS NOT NULL", p.id), 2);
+    assert.equal((db.prepare("SELECT case_id FROM manual_tests WHERE id = ?").get(idOf(p, "third")) as { case_id: number | null }).case_id, null, "dismissed: no case");
+    assert.equal(draftCasesForWaitingSuggestions(), 0, "only once");
+    assert.equal(count("SELECT COUNT(*) AS n FROM cases WHERE project_id = ?", p.id), 2);
+  });
+});
+
 describe("an invalid package", () => {
   const bad: [string, unknown, RegExp][] = [
     ["a test without steps", base({ steps: [] }), /steps/],
@@ -128,52 +160,16 @@ describe("importing the same audit again", () => {
     assert.equal(count("SELECT COUNT(*) AS n FROM manual_tests WHERE project_id = ?", p.id), 1);
   });
 
-  it("an untouched proposal is updated, and the older version stays as a revision", () => {
+  it("the same test again is the same test, seen again: no new revision, no second case, and a newer text is not kept waiting where nobody looks", () => {
     const p = proj();
-    run(p, [base()]);
+    importAuditPackage(files(p, [base()]), { projectId: p.id, source: "upload" });
     const id = idOf(p, "focus-order");
-    const s = run(p, [base({ title: "Focus order, improved", steps: ["Open", "Tab"] })]);
-    assert.deepEqual(s.manualTests.counts, { new: 0, unchanged: 0, updated: 1, pending: 0 });
-    const t = getManualTest(id);
-    assert.deepEqual([t.title, t.steps, t.pendingUpdate, t.revisions.length], ["Focus order, improved", ["Open", "Tab"], null, 2]);
-  });
-
-  it("an accepted test keeps its version; the agent's new one waits with a comparison, and the person picks", () => {
-    const p = proj();
-    run(p, [base()]);
-    const id = idOf(p, "focus-order");
-    reviewManualTest(id, "accepted", "looks right");
-    const s = run(p, [base({ expected: "Focus never leaves the dialog", priority: "critical" })]);
-    assert.deepEqual(s.manualTests.counts, { new: 0, unchanged: 0, updated: 0, pending: 1 });
-    let t = getManualTest(id);
-    assert.deepEqual([t.status, t.expected, t.priority.agent], ["accepted", "Focus moves top to bottom, left to right", "high"], "not overwritten");
-    assert.equal(t.pendingUpdate?.rev, 2);
-    assert.deepEqual(t.pendingUpdate?.changes.map((c) => c.field).sort(), ["Agent's priority", "Expected result"]);
-    assert.equal(t.pendingUpdate?.changes.find((c) => c.field === "Expected result")?.to, "Focus never leaves the dialog");
-
-    ignoreManualUpdate(id); // "Keep mine"
-    t = getManualTest(id);
-    assert.equal(t.pendingUpdate, null);
-    assert.equal(t.expected, "Focus moves top to bottom, left to right");
-    assert.equal(run(p, [base({ expected: "Focus never leaves the dialog", priority: "critical" })]).manualTests.counts.unchanged, 1, "the ignored version is not flagged again");
-
-    run(p, [base({ expected: "Third version", priority: "critical" })]);
-    applyManualUpdate(id); // "Use the agent's"
-    t = getManualTest(id);
-    assert.deepEqual([t.status, t.expected, t.priority.agent, t.pendingUpdate], ["accepted", "Third version", "critical", null], "review status survives");
-  });
-
-  it("an edited test is never overwritten, even while it is still proposed", () => {
-    const p = proj();
-    run(p, [base()]);
-    const id = idOf(p, "focus-order");
-    updateManualTest(id, { title: "My title", steps: ["My step"], expected: "My expectation", humanPriority: "low" });
-    const s = run(p, [base({ title: "Agent title 2" })]);
-    assert.equal(s.manualTests.counts.pending, 1);
-    const t = getManualTest(id);
-    assert.deepEqual([t.title, t.steps, t.expected, t.status], ["My title", ["My step"], "My expectation", "proposed"]);
-    assert.ok(t.editedAt);
-    assert.equal(t.pendingUpdate?.changes.find((c) => c.field === "Title")?.from, "My title");
+    const s = importAuditPackage(files(p, [base({ title: "Focus order, improved", steps: ["Open", "Tab"] })]), { projectId: p.id, source: "upload" });
+    assert.deepEqual(s.manualTests.counts, { new: 0, unchanged: 1, updated: 0, pending: 0 });
+    assert.equal(revs(id), 2, "what the run said is kept as a revision (which requirements it named still counts)");
+    assert.equal(count("SELECT COUNT(*) AS n FROM cases WHERE project_id = ?", p.id), 1);
+    assert.equal(getManualTest(id).pendingUpdate, null, "but nothing waits for a decision");
+    assert.equal((db.prepare("SELECT title FROM manual_tests WHERE id = ?").get(id) as { title: string }).title, base().title, "and the copy is not overwritten");
   });
 
   it("keeps the agent's version and the person's version apart, and a review is never the agent's judgement", () => {

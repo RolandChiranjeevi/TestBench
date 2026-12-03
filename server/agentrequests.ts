@@ -224,7 +224,8 @@ function deliveredOf(projectId: number, requestId: number): Delivered {
   return {
     planItems: n("SELECT COUNT(*) FROM audit_plan_items i JOIN audits a ON a.id = i.audit_id WHERE a.project_id = ? AND a.agent_audit_id = ? AND i.origin = 'agent'", projectId, origin),
     coverageGaps: n("SELECT COUNT(*) FROM audit_coverage_gaps g JOIN audits a ON a.id = g.audit_id WHERE a.project_id = ? AND a.agent_audit_id = ? AND g.origin = 'agent'", projectId, origin),
-    cases: n("SELECT COUNT(*) FROM cases WHERE project_id = ? AND agent_request_id = ?", projectId, requestId),
+    // a manual test suggestion also made a draft case; it is counted once, as a suggestion, below
+    cases: n("SELECT COUNT(*) FROM cases WHERE project_id = ? AND agent_request_id = ? AND id NOT IN (SELECT case_id FROM manual_tests WHERE case_id IS NOT NULL)", projectId, requestId),
     bugs: n("SELECT COUNT(*) FROM bug_reports WHERE project_id = ? AND origin_audit_id = ?", projectId, origin),
     observations: n("SELECT COUNT(*) FROM observations WHERE project_id = ? AND origin_audit_id = ?", projectId, origin),
     manualTests: n("SELECT COUNT(*) FROM manual_tests WHERE project_id = ? AND origin_audit_id = ?", projectId, origin),

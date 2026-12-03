@@ -8,7 +8,7 @@ import { Button } from "../components/Button";
 import { useCan } from "../components/Access";
 import { AutomationChip, Badge } from "../components/Badge";
 import { FilterChip } from "../components/FilterChip";
-import { caseCounts, filterCases, openedFromProposal, type CaseTab } from "../caseFilter";
+import { caseCounts, filterCases, type CaseTab } from "../caseFilter";
 import { automationOf } from "../automation";
 import { casesInFolder, folderScope } from "../folders";
 import { CaseEditor } from "./CaseEditor";
@@ -59,8 +59,8 @@ export function CasesPage() {
   });
   // Two switches that combine with the tab, with each other and with the search.
   const [onlyNew, setOnlyNew] = useState(false);
-  // On when the page was opened from an agent proposal (its "Test case" link), see proposalCaseLink in caseFilter.ts.
-  const [onlyProposal, setOnlyProposal] = useState(() => openedFromProposal(location.state));
+  // On when the page was opened from the old Agent proposals address (?drafts=1): the cases an agent made that nobody has marked ready.
+  const [onlyAgentDraft, setOnlyAgentDraft] = useState(() => params.get("drafts") === "1");
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [focus, setFocus] = useState(0);
   const newFor = params.get("newFor") ? Number(params.get("newFor")) : null;
@@ -139,8 +139,8 @@ export function CasesPage() {
       if (suiteScope && !suiteScope.has(c.suite_id ?? -1)) return false;
       return true;
     });
-    return filterCases(inSuite, { tab: filter, onlyNew, onlyProposal, search, projectKey: project?.key });
-  }, [cases, search, filter, onlyNew, onlyProposal, suiteFilter, suiteScope, project?.key]);
+    return filterCases(inSuite, { tab: filter, onlyNew, onlyAgentDraft, search, projectKey: project?.key });
+  }, [cases, search, filter, onlyNew, onlyAgentDraft, suiteFilter, suiteScope, project?.key]);
 
   // Group by folder in tree order, with "No folder" last.
   const groups = useMemo(() => {
@@ -352,12 +352,12 @@ export function CasesPage() {
         {cases && cases.length > 0 && (
           <section aria-label="New test cases" className="row" style={{ flexShrink: 0, gap: 8, flexWrap: "wrap", minHeight: 24, padding: "6px 16px 6px 20px", borderBottom: "1px solid var(--border)", fontSize: "var(--fs-md)" }}>
             {counts.new > 0
-              ? <Button size="sm" onClick={() => { setFilter("all"); setOnlyProposal(false); setSearch(""); setOnlyNew(true); }} aria-label={`${counts.new} new test ${counts.new === 1 ? "case" : "cases"} in the last ${NEW_CASE_WINDOW_DAYS} days: show ${counts.new === 1 ? "it" : "them"}`} title="Show the test cases created in this period">{counts.new} new</Button>
+              ? <Button size="sm" onClick={() => { setFilter("all"); setOnlyAgentDraft(false); setSearch(""); setOnlyNew(true); }} aria-label={`${counts.new} new test ${counts.new === 1 ? "case" : "cases"} in the last ${NEW_CASE_WINDOW_DAYS} days: show ${counts.new === 1 ? "it" : "them"}`} title="Show the test cases created in this period">{counts.new} new</Button>
               : <span className="faint">0 new</span>}
             <span>test {counts.new === 1 ? "case" : "cases"} in the last {NEW_CASE_WINDOW_DAYS} days</span>
             <span className="row" style={{ gap: 6, flexWrap: "wrap", marginLeft: "auto" }}>
               <FilterChip pressed={onlyNew} count={counts.new} onClick={() => setOnlyNew(!onlyNew)} title={`Only cases created in the last ${NEW_CASE_WINDOW_DAYS} days`}>New</FilterChip>
-              <FilterChip pressed={onlyProposal} count={counts.proposal} onClick={() => setOnlyProposal(!onlyProposal)} title="Only test cases made from an agent proposal">From agent proposal</FilterChip>
+              <FilterChip pressed={onlyAgentDraft} count={counts.agentDraft} onClick={() => setOnlyAgentDraft(!onlyAgentDraft)} title="Only cases an agent made that nobody has marked ready: read one, change it, and mark it ready">Agent drafts</FilterChip>
             </span>
           </section>
         )}

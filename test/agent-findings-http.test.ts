@@ -232,7 +232,9 @@ describe("what a finding becomes: a proposal, marked, with no audit", () => {
     assert.deepEqual([o.kind, o.status, o.audit_id, o.origin_audit_id, o.source_id, o.status_set_by], ["exploratory", "observed", null, `$agent-${rid}`, `$agent-${rid}-3`, "agent"]);
 
     const m = rows<{ review_status: string; audit_id: number | null; origin_audit_id: string; source_id: string; category: string; human_priority: string | null; case_id: number | null }>("SELECT review_status, audit_id, origin_audit_id, source_id, category, human_priority, case_id FROM manual_tests WHERE id = ?", man.id)[0];
-    assert.deepEqual([m.review_status, m.audit_id, m.origin_audit_id, m.source_id, m.category, m.human_priority, m.case_id], ["proposed", null, `$agent-${rid}`, `$agent-${rid}-4`, "accessibility", null, null]);
+    assert.deepEqual([m.review_status, m.audit_id, m.origin_audit_id, m.source_id, m.category, m.human_priority, m.case_id !== null], ["accepted", null, `$agent-${rid}`, `$agent-${rid}-4`, "accessibility", null, true], "taken in at once: the draft test case is what waits for a person");
+    const draft = rows<{ status: string; tags: string; created_by_agent_token_id: number | null; agent_request_id: number | null }>("SELECT status, tags, created_by_agent_token_id, agent_request_id FROM cases WHERE id = ?", m.case_id!)[0];
+    assert.deepEqual([draft.status, draft.tags, draft.created_by_agent_token_id, draft.agent_request_id], ["draft", '["agent-proposed","accessibility"]', tokenId("claude-a"), rid], "a draft marked with the token and the request");
     assert.equal(rows("SELECT 1 FROM manual_test_revisions WHERE manual_test_id = ?", man.id).length, 1);
     assert.equal(rows<{ findings_count: number }>("SELECT findings_count FROM agent_requests WHERE id = ?", rid)[0].findings_count, 4);
   });
@@ -252,7 +254,8 @@ describe("what a finding becomes: a proposal, marked, with no audit", () => {
 
   it("never approves, accepts or decides anything, and an audit package cannot make an exploratory observation", async () => {
     assert.deepEqual(rows("SELECT 1 FROM bug_reports WHERE origin_audit_id LIKE '$agent-%' AND (review_status != 'proposed' OR human_severity IS NOT NULL OR reviewed_by != '')"), []);
-    assert.deepEqual(rows("SELECT 1 FROM manual_tests WHERE origin_audit_id LIKE '$agent-%' AND review_status != 'proposed'"), []);
+    // a suggestion is taken in as a draft case at once, by the agent's own name: no person's decision is faked, and the case stays a draft (next line)
+    assert.deepEqual(rows("SELECT 1 FROM manual_tests WHERE origin_audit_id LIKE '$agent-%' AND (review_status = 'rejected' OR case_id IS NULL OR reviewed_by NOT LIKE 'agent: %' OR reviewed_by_user_id IS NOT NULL)"), []);
     assert.deepEqual(rows("SELECT 1 FROM cases WHERE created_by_agent_token_id IS NOT NULL AND status != 'draft'"), []);
     assert.deepEqual(rows("SELECT 1 FROM observations WHERE kind = 'exploratory' AND (status != 'observed' OR audit_id IS NOT NULL)"), []);
     const res = await person(`/api/projects/${a}/observations`, { observations: [{ id: "X-1", auditId: "AUD-1", kind: "exploratory", title: "Sneaky", severity: "low" }] });

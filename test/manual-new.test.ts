@@ -1,7 +1,7 @@
 import "./env.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { makeProject } from "./helpers.ts";
+import { makeProject, undraftManual } from "./helpers.ts";
 import { bagFromFiles } from "../server/importers/bag.ts";
 import { importAuditPackage } from "../server/audits.ts";
 import { listManualTests, reviewManualTest } from "../server/manualtests.ts";
@@ -21,7 +21,9 @@ function run(p: { id: number; key: string }, audit: string, tests: string[] | un
   })));
   f.set("bugs.json", Buffer.from(JSON.stringify({ version: 1, bugs: [] })));
   if (tests) f.set("manual-tests.json", Buffer.from(JSON.stringify({ version: 1, tests: tests.map(test) })));
-  return importAuditPackage(bagFromFiles(f), { projectId: p.id, source: "upload" });
+  const r = importAuditPackage(bagFromFiles(f), { projectId: p.id, source: "upload" });
+  undraftManual(p.id); // the proposal as it was: waiting, no case
+  return r;
 }
 
 const list = (p: { id: number }, o: Record<string, string> = {}) => listManualTests(p.id, { status: "all", ...o });
