@@ -35,7 +35,7 @@ function RequestsCard({ requests }: { requests: AgentRequest[] }) {
             <span className="muted mono">#{r.id}</span>
             {r.name && <span style={{ fontWeight: 600, overflowWrap: "anywhere", minWidth: 0 }}>{r.name}</span>}
             <span>{KIND_LABEL[r.kind]}</span>
-            <span className="faint truncate grow" style={{ minWidth: 0 }}>{r.kind === "discover" || r.kind === "loadtest" || r.kind === "run" ? r.targetUrl : r.runId ? `Run #${r.runId}` : ""}</span>
+            <span className="faint truncate grow" style={{ minWidth: 0 }}>{r.kind === "code-discover" && r.code ? `${r.code.repo} @ ${r.code.branch}` : r.kind === "discover" || r.kind === "loadtest" || r.kind === "run" ? r.targetUrl : r.runId ? `Run #${r.runId}` : ""}</span>
             <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>{timeAgo(r.finishedAt ?? r.claimedAt ?? r.createdAt)}</span>
           </Link>
         );

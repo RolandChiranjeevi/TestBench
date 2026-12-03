@@ -87,7 +87,7 @@ export function lookUp(projectId: number, kind: DedupeKind, key: string, f: { ti
 export function knownPosts(projectId: number, requestId: number, token: { id: number }) {
   const r = db.prepare("SELECT kind, status, claimed_token_id FROM agent_requests WHERE id = ? AND project_id = ?").get(requestId, projectId) as { kind: string; status: string; claimed_token_id: number | null } | undefined;
   if (!r) throw new AuditError(404, "Request not found");
-  if (r.kind !== "discover") throw new AuditError(409, "Only a discover request can ask what is known");
+  if (r.kind !== "discover" && r.kind !== "code-discover") throw new AuditError(409, "Only a discover or code-discover request can ask what is known");
   if (r.status !== "claimed" || r.claimed_token_id !== token.id) throw new AuditError(409, "The request is not taken by this token");
   // the first sighting made the post: `seen` counts the times it was handed in again
   const seen = db.prepare("SELECT MAX(COUNT(*) - 1, 0) FROM agent_sightings WHERE kind = ? AND post_id = ?").pluck();

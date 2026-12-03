@@ -26,7 +26,7 @@ import { cleanLoadOptions, cleanLoadResult, isLocalHost, LOAD_VERDICTS, type Loa
 /** A Playwright report handed in for a re-run or a run: at most 5 MB and 1000 tests, and at most 10 handed in a minute per token (every attempt counts). */
 export const RESULT_LIMITS = { bodyBytes: 5 * 1024 * 1024, testsMax: 1000, perMinute: 10 };
 export const REQUEST_LIMITS = { pendingPerProject: 20, urlMax: 500, environmentMax: 100, nameMax: 60, noteMax: 2000, resultNoteMax: 1000, rerunTestsMax: 500, runCasesMax: 200, runPayloadBytes: 1024 * 1024, runTitleMax: 200 };
-export const REQUEST_KINDS = ["discover", "rerun", "run", "loadtest"] as const;
+export const REQUEST_KINDS = ["discover", "rerun", "run", "loadtest", "code-discover"] as const;
 export const REQUEST_STATUSES = ["pending", "claimed", "done", "cancelled"] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
@@ -106,6 +106,20 @@ export function cleanOptions(input: unknown): RequestOptions {
   return options;
 }
 
+/**
+ * The repository and branch of a code-discover. The repository is a name the agent looks up in its own profile (`repos`, name to local path); the server knows no paths. The branch is
+ * read as origin/<branch>, so it must be a plain git branch name: no `..`, no leading `-` or `/`, no `.lock` ending, nothing a shell or git would read as more than a name.
+ */
+export const REPO_NAME_RX = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+export const BRANCH_RX = /^(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\.lock$)(?!.*[/.]$)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
+export function cleanCodeSource(repo: unknown, branch: unknown): { repo: string; branch: string } {
+  const r = typeof repo === "string" ? repo.trim() : "";
+  const b = typeof branch === "string" ? branch.trim() : "";
+  if (!REPO_NAME_RX.test(r)) throw bad("A code-discover needs the repository name from the agent's profile: letters, digits, '.', '_' or '-', at most 64 characters");
+  if (!BRANCH_RX.test(b)) throw bad("A code-discover needs a branch name, for example main or feature/login (letters, digits, '.', '_', '-' and '/')");
+  return { repo: r, branch: b };
+}
+
 /** Choices that widen what an agent may do: acting on the target, or pushing and opening a pull request. With accounts on, only an admin of the project can ask for them. */
 export const optionsNeedAdmin = (o: RequestOptions) => o.targetMode === "full" || o.gitMode === "pr";
 
@@ -157,20 +171,22 @@ export function viewOf(r: Row, withCases = true) {
   let caseCount = r.case_count ?? 0;
   let options: RequestOptions | null = null;
   let loadOptions: LoadOptions | null = null;
+  let code: { repo: string; branch: string } | null = null;
   try {
     // A run request in a list is not parsed at all: its payload can be large, and the list only needs the count.
     if (withCases || r.kind !== "run") {
-      const p = JSON.parse(r.payload) as { tests?: RerunTest[]; cases?: RunCase[]; options?: unknown; loadOptions?: unknown };
+      const p = JSON.parse(r.payload) as { tests?: RerunTest[]; cases?: RunCase[]; options?: unknown; loadOptions?: unknown; code?: { repo?: unknown; branch?: unknown } };
       tests = p.tests ?? [];
       // Only a discover has options. One made before options existed has none stored, and reads as the defaults.
       if (r.kind === "discover") options = cleanOptions(p.options);
       if (r.kind === "loadtest") loadOptions = cleanLoadOptions(p.loadOptions);
+      if (r.kind === "code-discover" && typeof p.code?.repo === "string" && typeof p.code?.branch === "string") code = { repo: p.code.repo, branch: p.code.branch };
       if (r.case_count == null) caseCount = p.cases?.length ?? 0;
       if (withCases) cases = p.cases ?? [];
     }
   } catch { /* a payload that is not JSON: no tests or cases listed */ }
   return {
-    id: r.id, projectId: r.project_id, kind: r.kind, targetUrl: r.target_url, environment: r.environment, name: r.name, note: r.note, runId: r.run_id, tests, cases, caseCount, options, loadOptions,
+    id: r.id, projectId: r.project_id, kind: r.kind, targetUrl: r.target_url, environment: r.environment, name: r.name, note: r.note, runId: r.run_id, tests, cases, caseCount, options, loadOptions, code,
     // A load test: how it ended (pass, warning or fail), so that "Done" does not look like "all well" for a test that failed. Null until a result is handed in, for the other kinds, and in a view that does not carry it.
     loadVerdict: (r.kind === "loadtest" && (LOAD_VERDICTS as readonly string[]).includes(r.load_verdict ?? "") ? r.load_verdict : null) as (typeof LOAD_VERDICTS)[number] | null,
     status: r.status,
@@ -235,7 +251,7 @@ function deliveredOf(projectId: number, requestId: number): Delivered {
 /** A person's list with what each discover delivered. Only a discover that has made something, and one that has not been given findings stays null. */
 const withDelivered = <T extends { id: number; kind: string; delivered: Delivered | null }>(projectId: number, views: T[]): T[] =>
   views.map((v) => {
-    if (v.kind !== "discover") return v;
+    if (v.kind !== "discover" && v.kind !== "code-discover") return v;
     const d = deliveredOf(projectId, v.id);
     return Object.values(d).some((x) => x > 0) ? { ...v, delivered: d } : v;
   });
@@ -283,7 +299,7 @@ export function agentRequestOfRun(runId: number): { id: number; status: RequestS
   return { ...rest, progress: runProgress(runId), ...(reportRunId ? { reportRunId } : {}) };
 }
 
-export interface NewRequest { kind: unknown; targetUrl?: unknown; environment?: unknown; name?: unknown; note?: unknown; runId?: unknown; caseIds?: unknown; title?: unknown; templateId?: unknown; options?: unknown; loadOptions?: unknown }
+export interface NewRequest { kind: unknown; targetUrl?: unknown; environment?: unknown; name?: unknown; note?: unknown; runId?: unknown; caseIds?: unknown; title?: unknown; templateId?: unknown; options?: unknown; loadOptions?: unknown; repo?: unknown; branch?: unknown }
 
 /**
  * The test cases of a run request, as they are now: the text a person wrote (title, description, preconditions, steps), the names of the automated tests linked to the case and of
@@ -350,6 +366,8 @@ export function createRequest(projectId: number, input: NewRequest, by: { name: 
   let tests: RerunTest[] = [];
   let options: RequestOptions | null = null;
   let loadOptions: LoadOptions | null = null;
+  let code: { repo: string; branch: string } | null = null;
+  if (kind !== "code-discover" && (input.repo != null || input.branch != null)) throw bad("A repository and branch are only for a code-discover request");
   if (kind !== "loadtest" && input.loadOptions !== undefined && input.loadOptions !== null) throw bad("loadOptions are only for a loadtest request");
   if (kind !== "discover" && input.options !== undefined && input.options !== null) throw bad("Options are only for a discover request, so far");
   if (kind === "discover") {
@@ -362,6 +380,10 @@ export function createRequest(projectId: number, input: NewRequest, by: { name: 
     targetUrl = cleanTargetUrl(input.targetUrl);
     if (!isLocalHost(new URL(targetUrl).hostname)) throw bad("A load test can only be asked for a local or private address for now (localhost, 127.x, 10.x, 172.16-31.x, 192.168.x or a .local name)");
     loadOptions = cleanLoadOptions(input.loadOptions);
+  } else if (kind === "code-discover") {
+    // Source code and the secrets the scan may find are sensitive, so only an admin of the project asks for it. The agent reads, never runs or writes.
+    if (by.mayWiden === false) throw new AuditError(403, "Only an admin of the project can ask an agent to read a repository");
+    code = cleanCodeSource(input.repo, input.branch);
   } else if (kind === "run") {
     // The address is where the agent runs the cases; the run is made together with the request, in one transaction, so there is never a request without its run.
     targetUrl = cleanTargetUrl(input.targetUrl);
@@ -399,7 +421,7 @@ export function createRequest(projectId: number, input: NewRequest, by: { name: 
   }
   const row = db
     .prepare("INSERT INTO agent_requests (project_id, kind, target_url, environment, name, note, run_id, payload, created_by, created_by_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *")
-    .get(projectId, kind, targetUrl, environment, name, note, runId, JSON.stringify({ tests, ...(options ? { options } : {}), ...(loadOptions ? { loadOptions } : {}) }), by.name, by.userId) as Row;
+    .get(projectId, kind, targetUrl, environment, name, note, runId, JSON.stringify({ tests, ...(options ? { options } : {}), ...(loadOptions ? { loadOptions } : {}), ...(code ? { code } : {}) }), by.name, by.userId) as Row;
   return viewOf(row);
 }
 
@@ -479,6 +501,7 @@ function missingReport(cur: Row): { warning?: string } {
 export function completeRequest(projectId: number, id: number, token: { id: number; name: string }, input: { note?: unknown; resultRunId?: unknown; resultAuditId?: unknown }) {
   const cur = mustRow(projectId, id);
   const note = agentNote(input.note);
+  if (cur.kind === "code-discover" && input.resultRunId !== undefined && input.resultRunId !== null) throw bad("A code-discover request has no run. Leave resultRunId out");
   let resultAuditId: number | null = null;
   if (input.resultAuditId !== undefined && input.resultAuditId !== null) {
     if (!Number.isInteger(input.resultAuditId)) throw bad("resultAuditId must be a whole number");

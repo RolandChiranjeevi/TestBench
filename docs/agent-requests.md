@@ -301,6 +301,12 @@ Put this in `.claude/settings.local.json` in the agent's folder, and start a **n
 - **Not measured with the list in place.** It is written from the commands the skill runs and from the live test of 2026-11-23, where `plan`, `run` and `load-result` asked and `list`, `claim` and `complete` did not. A hook of your own that asks for facts before a file is created is not part of Claude Code's permissions, and still applies.
 - `.claude/skills/testpilot-request-loadtest/SKILL.md` is what the list follows: a test in `testpilot/tests/test_request_loadtest_skill.py` reads this block and fails if the list and the skill drift apart.
 
+## A code discover (`code-discover`)
+
+A person who is an **admin** of the project asks an agent to read one branch of a repository (**Request code discover** on the Requests page). The request holds a repository **name** and a **branch**, no address. The server checks both against plain patterns (a name of letters, digits, `.`, `_` and `-`; a git branch name with no `..`, no leading `-` or `/` and no `.lock` ending) and knows no paths: the agent looks the name up under `repos` in its own profile and stops if it is not there.
+
+The agent reads `origin/<branch>` as the person last fetched it (no fetch, no network), scans the files and that branch's history for secrets and known flaws, and proposes test cases. It runs nothing and writes nothing in the repository. Findings are handed in as for a discover (`findings`, `known`); a secret is an observation with `fil:rad` and what to do, never the value. **The server masks too:** every string of a finding of any request is masked with the rules of `scripts/secret-scan.mjs` (copied to `server/secretmask.ts`, kept the same by a test) before it is stored, a sighting and the audit log included. A code discover has no run, no screenshots and no test account login. A scan sees only known patterns: no findings does not mean the code is clean. The agent side (the read tool, the guard mode and the skill) comes in its own change.
+
 ## Checking the set-up: `doctor`
 
 **Configuration in `~/.testpilot/` (any folder).** When the folder claude runs in has no `.testpilot/testbench.json`, `request_call.py`, `spec_git.py` and `loadtest.py` use `~/.testpilot/` instead: `~/.testpilot/testbench.json`, `~/.testpilot/projects/<key>.json`, the token line in `~/.testpilot/.env` and the findings in `~/.testpilot/audits/`. Then `claim` prints `folder:` as a whole path. A `.testpilot/` in the folder always wins, so an agent folder works as before. `doctor.py` still checks only the folder it runs in.
@@ -351,7 +357,7 @@ The table is tested against the code (`testpilot/tests/test_request_call_output.
 | --- | --- |
 | **Viewer** | Sees the Requests page, the list and each request's state. Cannot ask or cancel. |
 | **Tester** and above | Asks for a discover or a re-run, and cancels a request that is Waiting or Taken. |
-| **Admin** | Also asks for a load test, and makes and revokes request tokens. Both are written to the audit log (`token.created`, `token.revoked`: who, the project, and the token's name and prefix, never the token or its hash), and the token keeps who made it. |
+| **Admin** | Also asks for a load test or a code discover, and makes and revokes request tokens. Both are written to the audit log (`token.created`, `token.revoked`: who, the project, and the token's name and prefix, never the token or its hash), and the token keeps who made it. |
 | **Owner** | Also switches agent results on or off (off by default). |
 | **An agent with a request token** | The ten routes above, for its own project. Nothing else. |
 

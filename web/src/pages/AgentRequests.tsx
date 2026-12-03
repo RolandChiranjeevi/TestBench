@@ -18,12 +18,13 @@ import { useAgentRequests } from "../useAgentRequests";
 // What people ask a test agent to do. Testbench starts nothing: a request waits until an agent with a request token takes it, in the person's own environment, and
 // the agent keeps its own stops (it asks before it tests, and a production target needs two confirmations). What it finds comes in through the import as proposals.
 
-export const KIND_LABEL = { discover: "Discover", rerun: "Re-run failed tests", run: "Run test cases", loadtest: "Load test" } as const;
+export const KIND_LABEL = { discover: "Discover", rerun: "Re-run failed tests", run: "Run test cases", loadtest: "Load test", "code-discover": "Code discover" } as const;
 
 /** The two ways to ask an agent for something new, with their dialogs. On the Requests tab and on the Dashboard (Dec 1: the buttons were hidden under Automated tests). */
 export function RequestButtons() {
   const [asking, setAsking] = useState(false);
   const [askingLoad, setAskingLoad] = useState(false);
+  const [askingCode, setAskingCode] = useState(false);
   return (
     <>
       <Button needs="tester" variant="primary" onClick={() => setAsking(true)} title="Ask a test agent to look at a web address and propose what to test">
@@ -32,8 +33,12 @@ export function RequestButtons() {
       <Button needs="admin" onClick={() => setAskingLoad(true)} title="Ask a test agent to run a small, bounded load test against a local or private address">
         <Plus size={14} /> Request load test
       </Button>
+      <Button needs="admin" onClick={() => setAskingCode(true)} title="Ask a test agent to read a branch of a repository, scan it for secrets and propose test cases. It runs nothing">
+        <Plus size={14} /> Request code discover
+      </Button>
       {asking && <DiscoverModal onClose={() => setAsking(false)} />}
       {askingLoad && <LoadTestModal onClose={() => setAskingLoad(false)} />}
+      {askingCode && <CodeDiscoverModal onClose={() => setAskingCode(false)} />}
     </>
   );
 }
@@ -98,7 +103,9 @@ function RequestCard({ r, onCancel, cancelling, waiting, onRunNext, putting }: {
         <span className="muted mono" title="The request number: the number an agent shows when you choose" data-request-number>#{r.id}</span>
         {r.name && <span style={{ fontWeight: 600, overflowWrap: "anywhere", minWidth: 0 }} data-request-name>{r.name}</span>}
         <span style={{ fontWeight: 500 }}>{KIND_LABEL[r.kind]}</span>
-        {r.kind === "discover" || r.kind === "loadtest" ? (
+        {r.kind === "code-discover" ? (
+          <code className="inline mono" style={{ overflowWrap: "anywhere", minWidth: 0 }} data-code-source={r.id}>{r.code ? `${r.code.repo} @ ${r.code.branch}` : ""}</code>
+        ) : r.kind === "discover" || r.kind === "loadtest" ? (
           <code className="inline mono" style={{ overflowWrap: "anywhere", minWidth: 0 }}>{r.targetUrl}</code>
         ) : r.runId ? (
           <Link to={`/p/${pid}/runs/${r.runId}`} style={{ color: "var(--accent-text)" }}>Run #{r.runId}</Link>
@@ -394,6 +401,58 @@ function DiscoverModal({ onClose }: { onClose: () => void }) {
           These are your choices for the agent to start from, not permissions. It shows them and asks you to confirm in its own session, and it keeps to its own limits.
         </span>
         {problem && <span role="alert" style={{ color: "var(--failed-fg)" }}>{problem}</span>}
+      </EditScope>
+    </Modal>
+  );
+}
+
+/**
+ * A code-discover (admin only): the agent reads one branch of a repository, as origin/<branch> was last fetched, scans it for secrets and known flaws and proposes test cases. It runs
+ * nothing and writes nothing in the repository. The repository is a name from the agent's own profile (`repos`); the agent stops if it does not know the name.
+ */
+function CodeDiscoverModal({ onClose }: { onClose: () => void }) {
+  const [repo, setRepo] = useState("");
+  const [branch, setBranch] = useState("main");
+  const [name, setName] = useState("");
+  const [note, setNote] = useState("");
+  const [made, setMade] = useState<AgentRequest | null>(null);
+  const make = useMakeRequest(setMade);
+  if (made) {
+    return (
+      <Modal title="Request made" onClose={onClose} width={560} footer={<Button variant="primary" onClick={onClose}>Close</Button>}>
+        <NextSteps request={made} />
+      </Modal>
+    );
+  }
+  const missing = !name.trim() ? "Give the request a name first" : !repo.trim() ? "Give the repository name" : !branch.trim() ? "Give the branch" : undefined;
+  return (
+    <Modal
+      title="Request code discover"
+      onClose={onClose}
+      width={560}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button needs="admin" variant="primary" disabled={!!missing || make.isPending} title={missing} onClick={() => make.mutate({ kind: "code-discover", repo, branch, name, note })}>Make request</Button>
+        </>
+      }
+    >
+      <EditScope>
+        <div className="muted" style={{ fontSize: "var(--fs-sm)" }}>
+          Ask a test agent to read one branch of a repository: it scans the files and the branch's history for secrets and known flaws, and proposes test cases. It <strong>runs nothing and
+          writes nothing</strong> in the repository, and a secret is always masked. It reads origin/&lt;branch&gt; as you last fetched it, so fetch first if the branch is new.
+        </div>
+        <NameField name={name} setName={setName} required />
+        <div className="field">
+          <label htmlFor="rq-code-repo">Repository</label>
+          <input id="rq-code-repo" className="input mono" placeholder="shop-web" value={repo} maxLength={64} onChange={(e) => setRepo(e.target.value)} />
+          <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>The name under <code className="inline">repos</code> in the agent's profile. The agent stops if it does not know it.</span>
+        </div>
+        <div className="field">
+          <label htmlFor="rq-code-branch">Branch</label>
+          <input id="rq-code-branch" className="input mono" placeholder="main" value={branch} maxLength={200} onChange={(e) => setBranch(e.target.value)} />
+        </div>
+        <NoteField note={note} setNote={setNote} />
       </EditScope>
     </Modal>
   );

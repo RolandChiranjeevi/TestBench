@@ -10,6 +10,7 @@ import { REQUIREMENT_KINDS } from "./requirements.ts";
 import { KEY_RX, lookUp } from "./agentdedupe.ts";
 import { notesField, splitSteps } from "./bugsteps.ts";
 import { draftCaseFromManual } from "./manualtests.ts";
+import { maskSecrets } from "./secretmask.ts";
 
 /**
  * Findings from a test agent (AG-B): while an agent works on a discover request it took, it can hand in what it found, one finding at a time. A finding is only ever a
@@ -80,7 +81,7 @@ export const findingBody = z.discriminatedUnion("kind", [
 ]);
 export type Finding = z.infer<typeof findingBody>;
 
-interface RequestRow { id: number; kind: string; status: string; claimed_token_id: number | null; findings_count: number; target_url: string }
+interface RequestRow { id: number; kind: string; status: string; claimed_token_id: number | null; findings_count: number; target_url: string; payload: string }
 
 /**
  * The audit that holds the plan of a request. The first plan item or coverage gap makes it (`$agent-<request>`, source `request`, no import behind it) and links it from the request
@@ -90,8 +91,13 @@ function requestAuditId(projectId: number, r: RequestRow, token: { id: number; n
   const agentAuditId = `$agent-${r.id}`;
   const found = db.prepare("SELECT id FROM audits WHERE project_id = ? AND agent_audit_id = ?").pluck().get(projectId, agentAuditId) as number | undefined;
   if (found !== undefined) return found;
+  let title = `Discover ${r.target_url}`;
+  if (r.kind === "code-discover") {
+    const code = (JSON.parse(r.payload) as { code?: { repo?: string; branch?: string } }).code;
+    title = `Code discover ${code?.repo ?? ""} @ ${code?.branch ?? ""}`;
+  }
   const id = db.prepare("INSERT INTO audits (project_id, agent_audit_id, title, agent_name, source) VALUES (?, ?, ?, ?, 'request') RETURNING id")
-    .pluck().get(projectId, agentAuditId, `Discover ${r.target_url}`, token.name) as number;
+    .pluck().get(projectId, agentAuditId, title, token.name) as number;
   db.prepare("UPDATE agent_requests SET result_audit_id = COALESCE(result_audit_id, ?) WHERE id = ?").run(id, r.id);
   return id;
 }
@@ -99,11 +105,12 @@ function requestAuditId(projectId: number, r: RequestRow, token: { id: number; n
 /**
  * Makes one proposal from a finding of a discover request this token took. Returns what was made. `token` is the request token (id and name) that authenticated the call.
  */
-export function createFinding(projectId: number, requestId: number, token: { id: number; name: string }, ip: string, f: Finding) {
+export function createFinding(projectId: number, requestId: number, token: { id: number; name: string }, ip: string, finding: Finding) {
+  const f = maskSecrets(finding); // before anything is stored, a sighting and the audit log included
   return db.transaction(() => {
-    const r = db.prepare("SELECT id, kind, status, claimed_token_id, findings_count, target_url FROM agent_requests WHERE id = ? AND project_id = ?").get(requestId, projectId) as RequestRow | undefined;
+    const r = db.prepare("SELECT id, kind, status, claimed_token_id, findings_count, target_url, payload FROM agent_requests WHERE id = ? AND project_id = ?").get(requestId, projectId) as RequestRow | undefined;
     if (!r) throw new AuditError(404, "Request not found");
-    if (r.kind !== "discover") throw new AuditError(409, "Findings can only be made for a discover request. A re-run hands in its report with the result route, and a run reports a result for each test case");
+    if (r.kind !== "discover" && r.kind !== "code-discover") throw new AuditError(409, "Findings can only be made for a discover or code-discover request. A re-run hands in its report with the result route, and a run reports a result for each test case");
     if (r.status === "pending") throw new AuditError(409, "The request is not taken. Take it first");
     if (r.status !== "claimed") throw new AuditError(409, "The request is already done or cancelled");
     if (r.claimed_token_id !== token.id) throw new AuditError(409, "Another token took this request");

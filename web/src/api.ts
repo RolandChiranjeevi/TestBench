@@ -169,7 +169,7 @@ export interface ScheduleDetails { next_runs: string[]; fires: ScheduleFire[]; s
 export type SchedulePreview = { ok: true; next: string[]; schedulerEnabled: boolean } | { ok: false; error: string; schedulerEnabled: boolean };
 /** What a person asked a test agent to do (server/agentrequests.ts). Testbench runs nothing: an agent with a request token takes the request and says when it is done. */
 export interface AgentRequest {
-  id: number; projectId: number; kind: "discover" | "rerun" | "run" | "loadtest"; targetUrl: string; environment: string;
+  id: number; projectId: number; kind: "discover" | "rerun" | "run" | "loadtest" | "code-discover"; targetUrl: string; environment: string;
   /** What a person called the request, so that two of them can be told apart; "" when none was given. One line, at most 60 characters. */
   name: string;
   note: string;
@@ -185,6 +185,8 @@ export interface AgentRequest {
   options: RequestOptions | null;
   /** A load test: what the person chose (a preselection and a ceiling for the result, never a permission); null for the other kinds. */
   loadOptions: LoadOptions | null;
+  /** A code-discover: the repository name (from the agent's profile) and the branch the agent reads as origin/<branch>; null for the other kinds. */
+  code: { repo: string; branch: string } | null;
   /** A finished load test: how it ended (pass, warning or fail), so that the chip does not say plain "Done" for a failed test. Null until a result is handed in, and for the other kinds. */
   loadVerdict: "pass" | "warning" | "fail" | null;
   /** The order an agent is given waiting requests in: a person can put one first (priority above 0); among equals the oldest goes first. `queuePosition` is 1 for the next one, and null for a request that is not waiting. */

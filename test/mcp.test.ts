@@ -268,7 +268,7 @@ describe("the tools", () => {
 
   it("create_finding turns TestBench's refusals (not a discover, not taken, another token, full, no such request, too many, bad input) into errors that say what to do", async () => {
     const said: [number, string, RegExp][] = [
-      [409, "Findings can only be made for a discover request. A re-run hands in its report with the result route", /discover request/],
+      [409, "Findings can only be made for a discover or code-discover request. A re-run hands in its report with the result route", /discover request/],
       [409, "The request is not taken. Take it first", /not taken/],
       [409, "Another token took this request", /Another token/],
       [409, "This request already has 200 findings, the most one request can make", /200 findings/],
