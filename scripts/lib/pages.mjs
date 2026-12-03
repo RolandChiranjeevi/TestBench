@@ -74,7 +74,6 @@ export async function discoverPages(base) {
     ...(bugs.items?.[0] ? [["Bug report open", `/p/${pid}/bugs?bug=${bugs.items[0].id}`]] : []),
     ["Observations", `/p/${pid}/observations`],
     ...(observations.items?.[0] ? [["Observation open", `/p/${pid}/observations#obs-${observations.items[0].label}`]] : []),
-    ["Manual tests", `/p/${pid}/manual-tests`],
     ["Sprint reports", `/p/${pid}/reports${milestones[0] ? `/${milestones[0].id}` : ""}`],
     ["Settings", `/p/${pid}/settings`],
     ["Settings, members", `/p/${pid}/settings/members`],

@@ -2,7 +2,7 @@ import "./env.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { db } from "../server/db.ts";
-import { makeManualRun, makeProject } from "./helpers.ts";
+import { makeManualRun, makeProject, undraftManual } from "./helpers.ts";
 import { bagFromFiles } from "../server/importers/bag.ts";
 import { importAuditPackage } from "../server/audits.ts";
 import { agentRequirements } from "../server/agentexport.ts";
@@ -26,7 +26,9 @@ function run(p: { id: number; key: string }, tests: unknown[]) {
   f.set("manifest.json", Buffer.from(JSON.stringify({ format: "testbench-audit-package", version: 1, audit: { id: "a1", title: "Audit", project: p.key, agent: { name: "agent" } }, files: [], parts: {} })));
   f.set("bugs.json", Buffer.from('{"version":1,"bugs":[]}'));
   f.set("manual-tests.json", Buffer.from(JSON.stringify({ version: 1, tests })));
-  return importAuditPackage(bagFromFiles(f), { projectId: p.id, source: "upload" });
+  const r = importAuditPackage(bagFromFiles(f), { projectId: p.id, source: "upload" });
+  undraftManual(p.id); // the proposal as it was: waiting, no case
+  return r;
 }
 const setup = () => {
   const p = proj();
@@ -125,45 +127,20 @@ describe("after the test case exists", () => {
     assert.equal(getManualTest(id).title, "Focus order follows the visual order");
   });
 
-  it("a newer agent version waits; keeping mine leaves the case alone", () => {
+  it("a re-import changes nothing about the case, also when the agent's text has changed: a newer version is not kept waiting, the case is the person's", () => {
     const { p, id } = setup();
     reviewManualTest(id, "accepted");
     createCaseFromProposal(id);
     db.prepare("UPDATE cases SET title = 'My own wording of the case' WHERE id = ?").run(caseOf(id).id);
-    run(p, [test({ title: "Agent title 2", steps: ["One", "Two"], expected: "New expectation", priority: "low" })]);
-    assert.ok(getManualTest(id).pendingUpdate, "waits as a revision");
-    assert.equal(caseOf(id).title, "My own wording of the case", "the test case is not touched by an import");
-    assert.equal(stepsOf(caseOf(id).id).length, 3);
-    ignoreManualUpdate(id);
-    assert.equal(getManualTest(id).pendingUpdate, null);
-    assert.equal(caseOf(id).title, "My own wording of the case");
-  });
-
-  it("using the agent's version updates the case, keeps the step rows that exist (so earlier results keep their steps) and the case's number", () => {
-    const { p, id } = setup();
-    reviewManualTest(id, "accepted");
-    createCaseFromProposal(id);
-    const before = stepsOf(caseOf(id).id);
-    const caseId = caseOf(id).id;
-    run(p, [test({ title: "Agent title 2", steps: ["One", "Two"], expected: "New expectation", priority: "low", wcag: ["2.4.3"] })]);
-    applyManualUpdate(id);
-    const c = caseOf(id);
-    assert.deepEqual([c.id, c.title, c.priority], [caseId, "Agent title 2", "low"]);
-    assert.deepEqual(JSON.parse(c.tags), ["agent-proposed", "accessibility", "wcag-2.4.3"]);
-    const after = stepsOf(caseId);
-    assert.deepEqual(after.map((s) => [s.action, s.expected]), [["One", ""], ["Two", "New expectation"]]);
-    assert.deepEqual(after.map((s) => s.id), before.slice(0, 2).map((s) => s.id), "the rows are reused");
-    assert.equal(getManualTest(id).pendingUpdate, null);
-    assert.equal(count("SELECT COUNT(*) AS n FROM cases WHERE project_id = ?", p.id), 1);
-  });
-
-  it("an unchanged re-import changes nothing about the case", () => {
-    const { p, id } = setup();
-    reviewManualTest(id, "accepted");
-    createCaseFromProposal(id);
     const before = JSON.stringify([caseOf(id), stepsOf(caseOf(id).id)]);
-    run(p, [test()]);
+    const f = new Map<string, Uint8Array>();
+    f.set("manifest.json", Buffer.from(JSON.stringify({ format: "testbench-audit-package", version: 1, audit: { id: "a1", title: "Audit", project: p.key, agent: { name: "agent" } }, files: [], parts: {} })));
+    f.set("bugs.json", Buffer.from('{"version":1,"bugs":[]}'));
+    f.set("manual-tests.json", Buffer.from(JSON.stringify({ version: 1, tests: [test({ title: "Agent title 2", steps: ["One", "Two"], expected: "New expectation", priority: "low" })] })));
+    const s = importAuditPackage(bagFromFiles(f), { projectId: p.id, source: "upload" });
+    assert.deepEqual(s.manualTests.counts, { new: 0, unchanged: 1, updated: 0, pending: 0 });
     assert.equal(JSON.stringify([caseOf(id), stepsOf(caseOf(id).id)]), before);
+    assert.equal(getManualTest(id).pendingUpdate, null);
   });
 
   it("if the test case is deleted the proposal can become a test case again", () => {

@@ -121,7 +121,7 @@ for (const who of Object.keys(TABS)) {
     (await page.getByRole("button", { name: "Import audit package" }).isEnabled()) && (await page.getByRole("button", { name: "Import requirements" }).isEnabled())));
   await page.getByRole("button", { name: "Import requirements" }).click();
   check("imports: Import requirements opens its dialog", await eventually(async () => (await page.getByRole("dialog").count()) === 1 && (await page.getByRole("dialog").innerText()).includes("Import requirements")));
-  for (const [where, name] of [["runs", "Import results"], ["automated", "Import results"], ["bugs", "Import audit package"], ["manual-tests", "Import audit package"], ["requirements", /^Import/]]) {
+  for (const [where, name] of [["runs", "Import results"], ["automated", "Import results"], ["bugs", "Import audit package"], ["requirements", /^Import/]]) {
     await page.goto(`${BASE}/p/${A}/${where}`);
     await page.locator("main h1").first().waitFor({ timeout: 10_000 });
     check(`imports: ${where} has no import button of its own`, (await page.getByRole("button", { name }).count()) === 0);
@@ -295,49 +295,17 @@ for (const who of Object.keys(TABS)) {
   for (const [name, content] of Object.entries(files)) { form.append("relpath", name); form.append("file", new Blob([JSON.stringify(content)], { type: "application/json" }), name); }
   const seeded = await fetch(`${BASE}/api/projects/${A}/audit-import`, { method: "POST", headers: { "X-Testbench": "1", Cookie: `tb_sid=${owner}` }, body: form });
   check("suggestions: seeded", seeded.ok, `${seeded.status}`);
-  const manualRows = async () => (await call("GET", `/api/projects/${A}/manual-tests?status=all`, undefined, owner)).json.items.filter((i) => i.sourceId.startsWith("ui-sugg-"));
   const caseOf = async (title) => (await call("GET", `/api/projects/${A}/cases`, undefined, owner)).json.find((c) => c.title === title);
 
+  // The suggestions are draft cases at once. The old address of the Agent proposals page opens the Test cases page, filtered to agent drafts.
   const { page, close } = await open("tester", `/p/${A}/manual-tests`);
-  const row = (title) => page.locator(".suggestion-row", { hasText: title });
-  check("suggestions: the tabs are Suggested, Added, Rejected", await eventually(async () => JSON.stringify((await texts(page, '[role="tab"]')).map((t) => t.replace(/\d+$/, "").trim()).slice(0, 3)) === JSON.stringify(["Suggested", "Added", "Rejected"])));
-  check("suggestions: marked as AI, with Add to project and Dismiss", await eventually(async () => (await row("UI suggestion 1").getByText("AI suggestion").count()) === 1 && (await row("UI suggestion 1").getByRole("button", { name: /Add to project/ }).count()) === 1 && (await row("UI suggestion 1").getByRole("button", { name: "Dismiss" }).count()) === 1));
-
-  // One suggestion from its row.
-  await row("UI suggestion 1").getByRole("button", { name: /Add to project/ }).click();
-  check("suggestions: 'Added as KEY (draft)' with a link", await eventually(async () => /Added as .+ \(draft\)/.test(await page.getByRole("status").first().innerText())));
+  check("suggestions: the old address opens the Test cases page with the Agent drafts filter on", await eventually(async () => page.url().includes("/cases") && (await page.getByRole("button", { name: /^Agent drafts/ }).getAttribute("aria-pressed")) === "true"));
+  check("suggestions: the six suggestions are draft cases in the list", await eventually(async () => (await page.locator(".list-row", { hasText: "UI suggestion" }).count()) === 6));
+  check("suggestions: the menu counts the agent drafts waiting for review", await eventually(async () => (await page.locator('a[href$="/cases"] .nav-count').first().getAttribute("aria-label"))?.includes("agent drafts waiting for review") === true));
+  check("suggestions: there is no Agent proposals page in the menu", (await page.getByRole("link", { name: /Agent proposals/ }).count()) === 0);
   const one = await caseOf("UI suggestion 1");
   check("suggestions: it is a draft case", one?.status === "draft", JSON.stringify(one?.status));
-
-  // Edit first, then add: what is typed is saved with it.
-  await row("UI suggestion 2").locator(".row-main").click();
-  const dlg = page.getByRole("dialog");
-  await dlg.getByRole("button", { name: "Edit", exact: true }).click();
-  await dlg.getByLabel("Title").fill("UI suggestion 2, in my words");
-  await dlg.getByRole("button", { name: /Add to project/ }).click();
-  check("suggestions: the modal says it was added as a draft", await eventually(async () => /Added as .+ \(draft\)/.test(await dlg.innerText())));
-  check("suggestions: and it has the edited words", (await caseOf("UI suggestion 2, in my words"))?.status === "draft");
-  await dlg.locator(".modal-footer").getByRole("button", { name: "Close", exact: true }).click();
-
-  // Several at once: add two, dismiss one, restore it.
-  await row("UI suggestion 3").getByLabel(/^Select/).check();
-  await row("UI suggestion 4").getByLabel(/^Select/).check();
-  check("suggestions: the selection is counted", await eventually(async () => (await page.getByRole("button", { name: "Add 2 to project", exact: true }).count()) === 1));
-  await page.getByRole("button", { name: "Add 2 to project", exact: true }).click();
-  check("suggestions: both were added as drafts", await eventually(async () => (await caseOf("UI suggestion 3"))?.status === "draft" && (await caseOf("UI suggestion 4"))?.status === "draft"));
-  await row("UI suggestion 5").getByLabel(/^Select/).check();
-  await page.getByRole("button", { name: "Dismiss 1", exact: true }).click();
-  check("suggestions: a dismissed one is not deleted, it is Rejected", await eventually(async () => (await manualRows()).find((m) => m.title === "UI suggestion 5")?.status === "rejected"));
-  await page.getByRole("tab", { name: /^Rejected/ }).click();
-  check("suggestions: and it can be restored", await eventually(async () => (await row("UI suggestion 5").getByRole("button", { name: /Restore to Suggested/ }).count()) === 1));
-  await row("UI suggestion 5").getByRole("button", { name: /Restore to Suggested/ }).click();
-  check("suggestions: restored to Suggested", await eventually(async () => (await manualRows()).find((m) => m.title === "UI suggestion 5")?.status === "proposed"));
   await close();
-
-  // A viewer can read them but not act.
-  const v = await open("viewer", `/p/${A}/manual-tests`);
-  check("suggestions: a viewer's Add to project is off", await eventually(async () => (await v.page.locator(".suggestion-row", { hasText: "UI suggestion 6" }).getByRole("button", { name: /Add to project/ }).isDisabled())));
-  await v.close();
 
   // The draft case says what it is, and Mark ready is the person's decision.
   const c = await caseOf("UI suggestion 1");
@@ -348,7 +316,7 @@ for (const who of Object.keys(TABS)) {
   check("suggestions: marked ready by the person", await eventually(async () => (await caseOf("UI suggestion 1"))?.status === "ready"));
   check("suggestions: the banner is gone once it is ready", await eventually(async () => (await t.page.getByText("It is a draft until you mark it ready.").count()) === 0));
   await t.close();
-  const w = await open("viewer", `/p/${A}/cases?case=${(await caseOf("UI suggestion 2, in my words")).id}`);
+  const w = await open("viewer", `/p/${A}/cases?case=${(await caseOf("UI suggestion 2")).id}`);
   check("suggestions: a viewer cannot mark it ready", await eventually(async () => (await w.page.getByRole("button", { name: "Mark ready" }).isDisabled())));
   await w.close();
 }

@@ -2,7 +2,7 @@
 
 A test agent (a person's script, or an AI agent) can leave an **audit package** behind: its findings, the evidence for them, the **manual
 test cases** it proposes and its own readable report. Testbench imports the package and shows every finding as a **proposal** on the
-**Bug reports** page and every manual test as a **proposal** on the **Agent proposals** page. A person reads it and accepts or rejects it.
+**Bug reports** page and every manual test as a **draft test case** on the **Test cases** page (filter **Agent drafts**). A person reads it and accepts or rejects a finding, and marks a draft case ready when they have looked at it.
 Nothing is sent to Jira or Linear by the import, nothing is run, and accepting is only a decision made in Testbench.
 
 What the agent should test against is the project's **requirements**, which it reads from Testbench: see [requirements.md](requirements.md).
@@ -95,8 +95,8 @@ any status**: the agent cannot accept its own report.
 ### manual-tests.json
 
 Manual tests are checks an automatic run cannot decide: whether a screen reader announces the checkout sensibly, whether the focus order
-follows the visual order, whether an error message helps. The agent **proposes** the test. A person reviews it, runs it and judges the
-result. The agent never gives a result or a status, and Testbench does not run manual tests.
+follows the visual order, whether an error message helps. The agent **proposes** the test, and it arrives as a **draft test case** (tag `agent-proposed`, steps with the expected result on the last one, linked to the requirements it names). A person reviews it, marks it ready, runs it and judges the
+result. The same `sourceId` again is the same test, seen again: the case is the person's, and a newer text from the agent is not kept waiting. The agent never gives a result or a status, and Testbench does not run manual tests.
 
 A proposal is an **inbox**, not a second kind of test. The project has one place for tests that people run, **Test cases** (run in **Runs**),
 and automated tests from CI link to those cases. So the flow is: the agent proposes, a person **accepts**, then clicks **Create test case**.

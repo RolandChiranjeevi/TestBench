@@ -479,22 +479,6 @@ function RequirementEditor({ id, caseKey, onClose }: { id: number; caseKey: stri
           </div>
         )}
         <section>
-          <div className="section-label"><ClipboardCheck size={13} /> Agent proposals <span className="faint">{data.linked.manualTests.length}</span></div>
-          {data.linked.manualTests.length === 0 ? <div className="muted" style={{ fontSize: "var(--fs-md)" }}>No agent proposal names this requirement. A test agent can propose a manual test in an audit package (refs.requirements).</div> : (
-            <div className="card">
-              {data.linked.manualTests.map((m) => (
-                <Link key={m.id} to={`/p/${pid}/manual-tests?test=${m.id}`} className="row" style={{ padding: "8px 12px", borderBottom: "1px solid var(--border)", color: "inherit" }}>
-                  <span className="mono muted" style={{ width: 120 }}>{m.sourceId}</span>
-                  <span className="truncate grow">{m.title}</span>
-                  {m.testCase && <span className="chip" title="The test case made from it, run in Runs">{m.testCase}</span>}
-                  <span className="chip">{m.status}</span>
-                </Link>
-              ))}
-            </div>
-          )}
-          <div className="faint" style={{ fontSize: "var(--fs-sm)", marginTop: 4 }}>A proposal only counts once you accept it. Create a test case from it to run it; the test case, with its results, is what shows how well the requirement is tested.</div>
-        </section>
-        <section>
           <div className="section-label"><Bug size={13} /> Bug reports <span className="faint">{data.linked.bugs.length}</span></div>
           {data.linked.bugs.length === 0 ? <div className="muted" style={{ fontSize: "var(--fs-md)" }}>No bug report names this requirement.</div> : (
             <div className="card">

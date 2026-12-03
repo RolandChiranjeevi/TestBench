@@ -70,7 +70,7 @@ import { compareSpec, createSpec, editSpec, getSpec, listSpecs, removeSpec, rena
 import { applyAutomationSuggestion, applySpecSuggestion, specFile, suggestSpecForPlanItem, suggestSpecForRequirement, suggestSpecForCase, listCaseAutomationSuggestions, decideAutomationSuggestion, editAutomationSuggestion, getAutomationSuggestion, listAutomationSuggestions, listRequirementAutomationSuggestions, removeRequirementSuggestions, suggestAutomation, suggestAutomationForRequirement } from "./automation.ts";
 import { generateProposals } from "./gapproposals.ts";
 import { agentRequirementsForToken, parseAgentQuery } from "./agentapi.ts";
-import { applyManualUpdate, addToProject, createCaseFromProposal, deleteManualTest, getManualTest, ignoreManualUpdate, listManualTests, relinkManualRefs, reviewManualTest, updateManualTest } from "./manualtests.ts";
+import { applyManualUpdate, addToProject, createCaseFromProposal, draftCasesForWaitingSuggestions, deleteManualTest, getManualTest, ignoreManualUpdate, listManualTests, relinkManualRefs, reviewManualTest, updateManualTest } from "./manualtests.ts";
 import { addRequirementCases, createRequirement, kindProblem, REQUIREMENT_KINDS, getRequirement, linkCaseByTags, listRequirements, markReviewed, recordRevision, requirementsForCase, requirementSummary, setCaseRequirements, setRequirementCases, type RevisionChange } from "./requirements.ts";
 import { dashboardData, listMilestones, milestoneReport } from "./stats.ts";
 import { parseReport, type Framework, type ParsedReport } from "./importers/parse.ts";
@@ -2474,6 +2474,7 @@ app.addHook("onReady", async () => checkAccessTable());
 // Tests load this file to call the real app with app.inject; TESTBENCH_NO_LISTEN=1 then skips the timers and the port.
 export { app };
 if (process.env.TESTBENCH_NO_LISTEN !== "1") {
+  draftCasesForWaitingSuggestions(); // once: what waited on the Agent proposals page becomes draft test cases
   startAutoImport();
   startAutoBackup();
   startScheduler();

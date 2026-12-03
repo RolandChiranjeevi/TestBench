@@ -36,9 +36,9 @@ describe("the sidebar", () => {
   });
 
   it("shows a number with what it counts, and nothing for zero", () => {
-    const html = render("/p/7/dashboard", { observations: { n: 3, meaning: "active" }, bugs: { n: 0, meaning: "waiting for review" }, "manual-tests": { n: 12, meaning: "waiting for review" } });
+    const html = render("/p/7/dashboard", { observations: { n: 3, meaning: "active" }, bugs: { n: 0, meaning: "waiting for review" }, cases: { n: 12, meaning: "agent drafts waiting for review" } });
     assert.match(html, /<span class="nav-count" aria-label="3 active">3<\/span>/);
-    assert.match(html, /<span class="nav-count" aria-label="12 waiting for review">12<\/span>/);
+    assert.match(html, /<span class="nav-count" aria-label="12 agent drafts waiting for review">12<\/span>/);
     assert.equal((html.match(/class="nav-count"/g) ?? []).length, 2);
     assert.ok(!html.includes('aria-label="0 '));
   });

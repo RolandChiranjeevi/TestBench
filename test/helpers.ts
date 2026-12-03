@@ -60,3 +60,13 @@ export function playwrightJson(titles: string[], startTime = "2026-10-21T10:00:0
     ],
   });
 }
+
+/**
+ * Puts the manual tests of a project back as they were before a suggestion became a draft test case at once: no case, status proposed, the case numbers not used. The
+ * tests of the old two-step way (accept, then make a case) and of the proposal fields start from this state.
+ */
+export function undraftManual(projectId: number) {
+  db.prepare("DELETE FROM cases WHERE id IN (SELECT case_id FROM manual_tests WHERE project_id = ? AND case_id IS NOT NULL)").run(projectId);
+  db.prepare("UPDATE manual_tests SET case_id = NULL, review_status = 'proposed', reviewed_at = NULL, review_note = '', reviewed_by = '' WHERE project_id = ?").run(projectId);
+  db.prepare("UPDATE projects SET next_case_number = (SELECT COALESCE(MAX(number), 0) + 1 FROM cases WHERE project_id = ?) WHERE id = ?").run(projectId, projectId);
+}

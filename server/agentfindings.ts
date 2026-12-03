@@ -9,6 +9,7 @@ import { insertProposal } from "./reqproposals.ts";
 import { REQUIREMENT_KINDS } from "./requirements.ts";
 import { KEY_RX, lookUp } from "./agentdedupe.ts";
 import { notesField, splitSteps } from "./bugsteps.ts";
+import { draftCaseFromManual } from "./manualtests.ts";
 
 /**
  * Findings from a test agent (AG-B): while an agent works on a discover request it took, it can hand in what it found, one finding at a time. A finding is only ever a
@@ -162,7 +163,7 @@ export function createFinding(projectId: number, requestId: number, token: { id:
       return { kind: f.kind, id, sourceId, findingsOnRequest: n };
     }
 
-    let made: { id: number; number?: number; planItem?: string };
+    let made: { id: number; number?: number; planItem?: string; caseId?: number };
     if (f.kind === "test_case") {
       // A link to a plan item must name one this request made: nothing else is looked up, so a case cannot be pointed at another request's plan or a person's own item.
       let planRow: number | null = null;
@@ -201,7 +202,9 @@ export function createFinding(projectId: number, requestId: number, token: { id:
         .get(projectId, origin, JSON.stringify({ agentRequest: requestId, n }), sourceId, f.title, f.description, f.preconditions, JSON.stringify(f.steps), f.expected, f.category, f.priority) as { id: number }).id;
       const payload = { title: f.title, description: f.description, preconditions: f.preconditions, steps: f.steps, expected: f.expected, priority: f.priority, category: f.category, wcag: [], viewports: [], refs: { requirements: [], cases: [], tests: [] } };
       db.prepare("INSERT INTO manual_test_revisions (manual_test_id, rev, payload, content_hash) VALUES (?, 1, ?, ?)").run(id, JSON.stringify(payload), hashOf(payload));
-      made = { id };
+      // A manual test suggestion is a draft test case at once, marked with the token that made it; the row above stays as the record of where it came from.
+      const draft = draftCaseFromManual(id, { createdBy: `agent: ${token.name}`, tokenId: token.id, requestId });
+      made = { id, ...(draft ? { caseId: draft.caseId, number: draft.number } : {}) };
     }
 
     if ((f.kind === "test_case" || f.kind === "bug_report" || f.kind === "observation") && f.key) {

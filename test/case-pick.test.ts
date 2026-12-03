@@ -1,6 +1,7 @@
 import "./env.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { caseCounts, filterCases } from "../web/src/caseFilter.ts";
 import { AGENT_PROPOSED_TAG, bulkSelectable, groupState, heldBack, isUnreviewedAgentDraft, selectAllIds } from "../web/src/casePick.ts";
 
 // The guard in the case picker: an unreviewed AI draft (a draft with the tag `agent-proposed`) is shown and can be ticked by hand, but "Select all", "Select shown" and a folder's
@@ -82,5 +83,23 @@ describe("a folder's checkbox", () => {
     const g = groupState(all, selected);
     for (const id of g.ids) selected.delete(id); // what the picker does when the folder's checkbox is unticked
     assert.deepEqual([...selected], [3]);
+  });
+});
+
+describe("the Agent drafts filter of the Test cases page", () => {
+  // CaseSummary has more fields; the filter reads only these.
+  const summary = (x: C) => ({ ...x, number: x.id, automated_count: 0, requirement_count: 0, last_status: null, step_count: 1 }) as unknown as Parameters<typeof filterCases>[0][number];
+  const list = all.map(summary);
+  const base = { tab: "all" as const, onlyNew: false, search: "", projectKey: "P" };
+
+  it("shows the cases an agent made that nobody has marked ready, and counts them", () => {
+    assert.deepEqual(filterCases(list, { ...base, onlyAgentDraft: true }).map((x) => x.id), [3, 4]);
+    assert.equal(caseCounts(list).agentDraft, 2);
+    assert.equal(filterCases(list, base).length, 5, "off: every case");
+  });
+
+  it("goes away when a person marks the case ready, and combines with the search", () => {
+    assert.deepEqual(filterCases(list.map((x) => (x.id === 3 ? { ...x, status: "ready" as const } : x)), { ...base, onlyAgentDraft: true }).map((x) => x.id), [4]);
+    assert.deepEqual(filterCases(list, { ...base, onlyAgentDraft: true, search: "checkout" }).map((x) => x.id), [4], "the tag is searched too");
   });
 });

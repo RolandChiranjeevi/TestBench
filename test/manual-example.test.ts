@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { db } from "../server/db.ts";
-import { makeProject } from "./helpers.ts";
+import { makeProject, undraftManual } from "./helpers.ts";
 import { importAuditPackage } from "../server/audits.ts";
 import { checkPackageDir, readPackageDir } from "../server/importers/auditbuild.ts";
 import { bagFromFiles } from "../server/importers/bag.ts";
@@ -46,6 +46,7 @@ describe("the example package and the example requirements", () => {
     // an import only makes drafts; the example needs its active requirements approved (CART-RULE-1 is a draft in the file, and stays one)
     approveImported(p.id, (db.prepare("SELECT id FROM requirements WHERE project_id = ? AND external_id != 'CART-RULE-1'").all(p.id) as { id: number }[]).map((r) => r.id));
     const s = importAuditPackage(bagFromFiles(readPackageDir(forProject(p.key))), { projectId: p.id, source: "upload" });
+    undraftManual(p.id); // the proposal as it was: waiting, no case (the draft case made at once is tested in manual-tests.test.ts)
     assert.deepEqual(s.manualTests.counts, { new: 3, unchanged: 0, updated: 0, pending: 0 });
     const tests = listManualTests(p.id, { status: "proposed" }).items;
     assert.deepEqual(tests.map((t) => t.category).sort(), ["accessibility", "functional", "responsive"]);

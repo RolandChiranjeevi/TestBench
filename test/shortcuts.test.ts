@@ -13,9 +13,9 @@ describe("the shortcuts that switch pages", () => {
     assert.equal(new Set(pages).size, pages.length);
   });
 
-  it("the digits 0 to 9 are all used, in order, and come first; the two pages under More have letters", () => {
-    assert.deepEqual(NAV_SHORTCUTS.slice(0, 10).map((s) => s.key), ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
-    assert.deepEqual(NAV_SHORTCUTS.slice(10).map((s) => [s.key, s.to]), [["e", "reports"], ["s", "settings"]], "Import results moved into Settings, Import (2026-12-01): no page and no letter of its own");
+  it("the digits 0 to 8 are all used, in order, and come first; the two pages under More have letters", () => {
+    assert.deepEqual(NAV_SHORTCUTS.slice(0, 9).map((s) => s.key), ["0", "1", "2", "3", "4", "5", "6", "7", "8"]);
+    assert.deepEqual(NAV_SHORTCUTS.slice(9).map((s) => [s.key, s.to]), [["e", "reports"], ["s", "settings"]], "Import results moved into Settings, Import (2026-12-01): no page and no letter of its own");
   });
 
   it("the pages sit in sections that follow the work (Dec 2): Dashboard, Plan, Test, Findings, Agent, then More", () => {
@@ -29,7 +29,7 @@ describe("the shortcuts that switch pages", () => {
     assert.deepEqual(pagesOf("plan"), ["requirements", "test-plan"]);
     assert.deepEqual(pagesOf("test"), ["cases", "automated", "runs"]);
     assert.deepEqual(pagesOf("findings"), ["bugs", "observations"]);
-    assert.deepEqual(pagesOf("agent"), ["requests", "manual-tests"], "Requests has its own place; it was a tab of Automated tests");
+    assert.deepEqual(pagesOf("agent"), ["requests"], "Requests has its own place; it was a tab of Automated tests, and the agent proposals are draft test cases now");
     assert.deepEqual(keysOf("more"), ["e", "s"]);
   });
 
