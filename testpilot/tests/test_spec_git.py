@@ -465,7 +465,7 @@ class WriteTests(unittest.TestCase):
         p = w.write([S(code, rel)], paths_only=True)
         self.assertEqual(p.returncode, 0, p.out)
         self.assertIn("branch: testpilot/discover-7", p.out)
-        self.assertRefused(w, [S("e2e/tests/code/shop/other.spec.ts", GOOD)], "a spec of a code discover uses paths only", paths_only=True)
+        self.assertRefused(w, [S("e2e/tests/code/shop/other.spec.ts", spec('await page.goto("https://shop.acme.io/cart");'))], "a spec of a code discover uses paths only", paths_only=True)
         self.assertRefused(w, [S(code, rel)], "not both", paths_only=True, origin="https://shop.example.com:1")
 
     def test_a_spec_with_forbidden_text_is_refused_through_the_tool_too(self):
@@ -524,9 +524,13 @@ class ContentTests(unittest.TestCase):
                 self.assertIsNone(spec_git.check_content(text, ORIGIN))
 
     def test_without_a_confirmed_address_every_full_address_is_refused(self):
-        for text in (GOOD, spec('await page.goto("http://localhost:5000/");'), spec('await page.goto("https://api.example.com/x");')):
+        for text in (spec('await page.goto("https://shop.acme.io/cart");'), spec('await page.goto("http://localhost:5000/");'), spec('await page.goto("https://api.federation.org/x");')):
             self.assertIn("uses paths only", spec_git.check_content(text, None))
         self.assertIsNone(spec_git.check_content(spec('await page.goto("/login");'), None))
+        # a domain reserved for examples never reaches anything (live run #51: a comment named https://example.org)
+        for text in (spec('// like https://example.org/docs\n  await page.goto("/login");'), spec('await page.goto("/x"); // https://www.example.com')):
+            self.assertIsNone(spec_git.check_content(text, None), text)
+        self.assertIn("other than the confirmed one", spec_git.check_content(spec('// https://example.org\n  await page.goto("/");'), ORIGIN), "a discover still names only its own address")
 
     def test_a_code_discover_may_read_its_own_api_and_nothing_more(self):
         fixture = lambda body: spec(body).replace("async ({ page })", "async ({ page, request })")

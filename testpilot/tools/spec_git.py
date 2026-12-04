@@ -269,6 +269,8 @@ def check_content(text, origin):
         if found:
             return f"line {n}: uses {found[0]}, which a spec written by the agent may not"
     for m in re.finditer(r"([A-Za-z][A-Za-z0-9+.-]*)://([^/\s\"'`)?#]*)", text):
+        if origin is None and re.fullmatch(r"(?:[A-Za-z0-9-]+\.)*example\.(?:com|org|net)", m[2], re.I):
+            continue  # a code discover: a domain reserved for examples (RFC 2606) never reaches anything, so it may stand in a comment or a made-up value (live run #51)
         if origin is None:
             return "names a full web address, and a spec of a code discover uses paths only (page.goto(\"/login\")): " + f"{m[1]}://{m[2]}"[:80]
         if f"{m[1]}://{m[2]}".lower() != origin.lower():

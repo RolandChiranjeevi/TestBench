@@ -74,7 +74,12 @@ export function readReports(bag: FileBag): ParsedReport[] {
  * different names, so keeping both would double every count. Keep the JSON, which also carries attempts and attachments.
  */
 export function dedupeReports(reports: ParsedReport[]): ParsedReport[] {
-  return reports.some((r) => r.format === "playwright-json") ? reports.filter((r) => !(r.format === "junit" && r.framework === "playwright")) : reports;
+  const json = reports.filter((r) => r.format === "playwright-json");
+  if (!json.length) return reports;
+  // A JUnit report is the same run again when Playwright wrote it, or when every test in it is also in the JSON report: Playwright's JUnit names a test without a
+  // describe by its title alone (no " › "), so it is not always recognised as Playwright's (live run #51: every test was imported twice, once without its file).
+  const titles = new Set(json.flatMap((r) => r.tests.map((t) => t.title)));
+  return reports.filter((r) => !(r.format === "junit" && (r.framework === "playwright" || (r.tests.length > 0 && r.tests.every((t) => titles.has(t.title))))));
 }
 
 /**

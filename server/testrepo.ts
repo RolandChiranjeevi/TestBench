@@ -82,7 +82,7 @@ jobs:
 // The address comes from BASE_URL, so the same specs run against any environment.
 export default defineConfig({
   testDir: "e2e/tests",
-  reporter: [["list"], ["json", { outputFile: "test-results/results.json" }], ["junit", { outputFile: "test-results/junit.xml" }]],
+  reporter: [["list"], ["json", { outputFile: "test-results/results.json" }]], // one report: TestBench reads it, with each test's file
   use: { baseURL: process.env.BASE_URL || "http://localhost:3000", trace: "retain-on-failure" },
   projects: [
     { name: "discover", testDir: "e2e/tests/discover", use: { ...devices["Desktop Chrome"] } },
