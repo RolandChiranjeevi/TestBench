@@ -609,7 +609,7 @@ write. The mode that counts is the lowest of three things: the profile's `gitMod
 If anything is missing or does not match (no checkout, no `origin/<base>`, no rules file, a repository name that differs), the mode is off and the run says why. A spec that breaks a rule is refused, and then
 **no** spec file is made: the findings stay handed in, and the note of the request says `0 spec files`.
 
-**What it checks, and where that stops.** The tool makes only a fixed list of git calls, with hooks off and no network. It writes only new `<tests-dir>/<area>/<flow>.spec.ts` files, never in `.github`,
+**What it checks, and where that stops.** The tool makes only a fixed list of git calls, with hooks off and no network. It writes only new `<tests-dir>/discover/<area>/<flow>.spec.ts` files (`code/` for a code discover), never in `.github`,
 never `package.json`, `TESTPILOT.md` or a Playwright config, and it checks the text of each spec (only `@playwright/test` as an import, no `eval`, `fetch`, `process` or `route`, no `${...}`, only the
 confirmed address, no invisible characters). That text check is a **rule, not a lock**: someone who tries can get round a text check. The locks are your review of the branch and CI that runs it without
 secrets.

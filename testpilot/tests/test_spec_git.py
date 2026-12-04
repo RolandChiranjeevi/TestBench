@@ -27,7 +27,7 @@ mode-max: local
 branch-prefix: testpilot/
 tests-dir: e2e/tests
 allowed-new-paths: [e2e/]
-never-touch: [e2e/tests/private/]
+never-touch: [e2e/tests/discover/private/]
 max-files: 3
 max-lines: 60
 """
@@ -40,7 +40,7 @@ def spec(body, head=""):
 GOOD = spec('await page.goto("https://shop.example.com/cart");')
 
 
-def S(path="e2e/tests/shop/cart.spec.ts", content=GOOD):
+def S(path="e2e/tests/discover/shop/cart.spec.ts", content=GOOD):
     return {"path": path, "content": content}
 
 
@@ -248,16 +248,16 @@ class WriteTests(unittest.TestCase):
         (w.repo / "README.md").write_text("changed, not committed\n")  # a dirty checkout is left alone
         main_sha, origin_sha = (sh(w.repo, "rev-parse", r).stdout.strip() for r in ("main", "origin/main"))
         second = spec('await page.goto("https://shop.example.com/pay");')
-        p = w.write([S(), S("e2e/tests/shop/pay.spec.ts", second)])
+        p = w.write([S(), S("e2e/tests/discover/shop/pay.spec.ts", second)])
         self.assertEqual(p.returncode, 0, p.out)
-        for want in ("git mode: local", "branch: testpilot/discover-7", "nothing was pushed", "files: 2", "e2e/tests/shop/cart.spec.ts"):
+        for want in ("git mode: local", "branch: testpilot/discover-7", "nothing was pushed", "files: 2", "e2e/tests/discover/shop/cart.spec.ts"):
             self.assertIn(want, p.out)
         self.assertEqual(sh(w.repo, "rev-parse", "testpilot/discover-7^").stdout.strip(), origin_sha)
-        self.assertEqual(sorted(sh(w.repo, "diff", "--name-status", "origin/main", "testpilot/discover-7").stdout.split("\n"))[1:], ["A\te2e/tests/shop/cart.spec.ts", "A\te2e/tests/shop/pay.spec.ts"])
+        self.assertEqual(sorted(sh(w.repo, "diff", "--name-status", "origin/main", "testpilot/discover-7").stdout.split("\n"))[1:], ["A\te2e/tests/discover/shop/cart.spec.ts", "A\te2e/tests/discover/shop/pay.spec.ts"])
         added = sum(int(line.split("\t")[0]) for line in sh(w.repo, "diff", "--numstat", "origin/main", "testpilot/discover-7").stdout.splitlines())
         self.assertEqual(added, 10)
         self.assertIn(f"files: 2, {added} lines (not run)", p.out, "the tool reports the lines git counts, not one more per file")
-        self.assertEqual(sh(w.repo, "show", "testpilot/discover-7:e2e/tests/shop/cart.spec.ts").stdout, GOOD)
+        self.assertEqual(sh(w.repo, "show", "testpilot/discover-7:e2e/tests/discover/shop/cart.spec.ts").stdout, GOOD)
         self.assertIn("request 7", sh(w.repo, "log", "-1", "--format=%B", "testpilot/discover-7").stdout)
         self.assertEqual(sh(w.repo, "symbolic-ref", "HEAD").stdout.strip(), "refs/heads/main")
         self.assertEqual((sh(w.repo, "rev-parse", "main").stdout.strip(), sh(w.repo, "rev-parse", "origin/main").stdout.strip()), (main_sha, origin_sha))
@@ -302,8 +302,8 @@ class WriteTests(unittest.TestCase):
             ("/etc/cron.d/x.spec.ts", "not a plain relative path"), ("e2e/tests/../../.github/x.spec.ts", "not a plain relative path"), ("e2e\\tests\\a\\b.spec.ts", "not a plain relative path"),
             ("e2e/tests/.git/b.spec.ts", "not a plain relative path"), ("e2e/tests/a/.hidden.spec.ts", "not a plain relative path"), ("", "not a plain relative path"), (123, "not a plain relative path"),
             ("e2e/other/a/b.spec.ts", "outside the tests folder"), (".github/workflows/a.spec.ts", "not a plain relative path"), ("E2E/Tests/a/b.spec.ts", "outside the tests folder"),
-            ("e2e/tests/shop.spec.ts", "must be <tests folder>/<area>/<flow>.spec.ts"), ("e2e/tests/a/b/c.spec.ts", "must be <tests folder>/<area>/<flow>.spec.ts"), ("e2e/tests/a/b.ts", "must be <tests folder>/<area>/<flow>.spec.ts"),
-            ("e2e/tests/private/b.spec.ts", "never-touch"), ("e2e/tests/PRIVATE/b.spec.ts", "never-touch"),
+            ("e2e/tests/shop.spec.ts", "must be <tests folder>/discover/<area>/<flow>.spec.ts"), ("e2e/tests/a/b/c.spec.ts", "must be <tests folder>/discover/<area>/<flow>.spec.ts"), ("e2e/tests/a/b.ts", "must be <tests folder>/discover/<area>/<flow>.spec.ts"),
+            ("e2e/tests/discover/private/b.spec.ts", "never-touch"), ("e2e/tests/discover/PRIVATE/b.spec.ts", "never-touch"),
         ):
             with self.subTest(path=path):
                 self.assertRefused(w, [S(path)], want)
@@ -311,20 +311,20 @@ class WriteTests(unittest.TestCase):
     def test_the_built_in_never_touch_list_cannot_be_opened_by_the_rules(self):
         # a rules file that names a built-in file as the tests folder still cannot open it
         w = World(self, rules=RULES.replace("tests-dir: e2e/tests", "tests-dir: package.json").replace("[e2e/]", "[package.json/]"))
-        self.assertRefused(w, [S("package.json/a/b.spec.ts")], "never-touch")
+        self.assertRefused(w, [S("package.json/discover/a/b.spec.ts")], "never-touch")
         # and a folder that starts with a dot (.git, .github) is out of reach whatever the rules say
         w = World(self, rules=RULES.replace("tests-dir: e2e/tests", "tests-dir: .github/tests").replace("[e2e/]", "[.github/]"))
-        self.assertRefused(w, [S(".github/tests/a/b.spec.ts")], "not a plain relative path")
+        self.assertRefused(w, [S(".github/tests/discover/a/b.spec.ts")], "not a plain relative path")
 
     def test_only_new_files(self):
         def setup(repo):
-            (repo / "e2e/tests/shop").mkdir(parents=True)
-            (repo / "e2e/tests/shop/cart.spec.ts").write_text("// mine\n")
+            (repo / "e2e/tests/discover/shop").mkdir(parents=True)
+            (repo / "e2e/tests/discover/shop/cart.spec.ts").write_text("// mine\n")
         w = World(self, setup=setup)
         self.assertRefused(w, [S()], "already exists")
-        self.assertRefused(w, [S("e2e/tests/shop/CART.spec.ts")], "already exists")  # a case-insensitive disk would overwrite it
-        self.assertRefused(w, [S("e2e/tests/shop/a.spec.ts"), S("e2e/tests/shop/a.spec.ts")], "already exists")
-        self.assertRefused(w, [S("e2e/tests/shop/a.spec.ts"), S("e2e/tests/shop/A.spec.ts")], "already exists")
+        self.assertRefused(w, [S("e2e/tests/discover/shop/CART.spec.ts")], "already exists")  # a case-insensitive disk would overwrite it
+        self.assertRefused(w, [S("e2e/tests/discover/shop/a.spec.ts"), S("e2e/tests/discover/shop/a.spec.ts")], "already exists")
+        self.assertRefused(w, [S("e2e/tests/discover/shop/a.spec.ts"), S("e2e/tests/discover/shop/A.spec.ts")], "already exists")
 
     def tagged_world(self):
         def setup(repo):
@@ -340,17 +340,17 @@ class WriteTests(unittest.TestCase):
         w = self.tagged_world()
         (w.repo / "e2e/tests/shop/cart.spec.ts").write_text("// edited and not committed: the tags are read from origin/main, not from here\n")
         again = spec("await page.goto('https://shop.example.com/cart');").replace("@CASE-1", "@SHOP-1")
-        p = self.assertRefused(w, [S("e2e/tests/shop/cart-d10.spec.ts", again)], "uses the tag @SHOP-1, which e2e/tests/shop/cart.spec.ts on origin/main already has")
+        p = self.assertRefused(w, [S("e2e/tests/discover/shop/cart-d10.spec.ts", again)], "uses the tag @SHOP-1, which e2e/tests/shop/cart.spec.ts on origin/main already has")
         self.assertIn("whatever the file is called", p.out)
-        self.assertRefused(w, [S("e2e/tests/shop/pay.spec.ts", spec("await page.goto('https://shop.example.com/pay');").replace("@CASE-1", "@SHOP-12"))], "@SHOP-12")  # the case of the letters does not matter
-        self.assertRefused(w, [S("e2e/tests/shop/new.spec.ts"), S("e2e/tests/other/again.spec.ts", again)], "uses the tag @SHOP-1")  # one refused spec makes none
+        self.assertRefused(w, [S("e2e/tests/discover/shop/pay.spec.ts", spec("await page.goto('https://shop.example.com/pay');").replace("@CASE-1", "@SHOP-12"))], "@SHOP-12")  # the case of the letters does not matter
+        self.assertRefused(w, [S("e2e/tests/discover/shop/new.spec.ts"), S("e2e/tests/discover/other/again.spec.ts", again)], "uses the tag @SHOP-1")  # one refused spec makes none
 
     def test_a_new_tag_a_tag_in_a_note_a_tag_outside_tests_dir_and_a_tag_only_in_the_working_folder_do_not_block(self):
         w = self.tagged_world()
         (w.repo / "e2e/tests/shop/mine.spec.ts").write_text('test("not committed @SHOP-9", async () => {});\n')  # the checkout is never read, only origin/main
-        items = [S("e2e/tests/shop/a.spec.ts", spec("await page.goto('https://shop.example.com/a');").replace("@CASE-1", "@SHOP-5")),
-                 S("e2e/tests/shop/b.spec.ts", spec("await page.goto('https://shop.example.com/b');").replace("@CASE-1", "@SHOP-7")),
-                 S("e2e/tests/shop/c.spec.ts", spec("await page.goto('https://shop.example.com/c');").replace("@CASE-1", "@SHOP-9"))]
+        items = [S("e2e/tests/discover/shop/a.spec.ts", spec("await page.goto('https://shop.example.com/a');").replace("@CASE-1", "@SHOP-5")),
+                 S("e2e/tests/discover/shop/b.spec.ts", spec("await page.goto('https://shop.example.com/b');").replace("@CASE-1", "@SHOP-7")),
+                 S("e2e/tests/discover/shop/c.spec.ts", spec("await page.goto('https://shop.example.com/c');").replace("@CASE-1", "@SHOP-9"))]
         self.assertEqual(w.write(items).returncode, 0, w.write(items).out)
 
     def test_check_lists_the_tags_that_already_have_a_spec_so_that_the_agent_skips_them(self):
@@ -363,15 +363,15 @@ class WriteTests(unittest.TestCase):
 
     def test_limits_on_files_and_lines(self):
         w = World(self)
-        self.assertRefused(w, [S(f"e2e/tests/shop/f{i}.spec.ts") for i in range(4)], "must hold 1 to 3")
+        self.assertRefused(w, [S(f"e2e/tests/discover/shop/f{i}.spec.ts") for i in range(4)], "must hold 1 to 3")
         self.assertRefused(w, [], "must hold 1 to 3")
         big = spec("\n  ".join(['await page.goto("https://shop.example.com/");'] * 40))
-        self.assertEqual(w.write([S("e2e/tests/shop/a.spec.ts", big)]).returncode, 0)
+        self.assertEqual(w.write([S("e2e/tests/discover/shop/a.spec.ts", big)]).returncode, 0)
         w = World(self)
-        self.assertRefused(w, [S("e2e/tests/shop/a.spec.ts", big), S("e2e/tests/shop/b.spec.ts", big)], "over max-lines 60")
+        self.assertRefused(w, [S("e2e/tests/discover/shop/a.spec.ts", big), S("e2e/tests/discover/shop/b.spec.ts", big)], "over max-lines 60")
 
     def test_the_line_limit_is_the_number_of_lines_git_counts(self):
-        two = [S(), S("e2e/tests/shop/pay.spec.ts", spec('await page.goto("https://shop.example.com/pay");'))]  # five lines each
+        two = [S(), S("e2e/tests/discover/shop/pay.spec.ts", spec('await page.goto("https://shop.example.com/pay");'))]  # five lines each
         w = World(self, rules=RULES.replace("max-lines: 60", "max-lines: 10"))
         self.assertEqual(w.write(two).returncode, 0, "exactly the limit is allowed")
         w = World(self, rules=RULES.replace("max-lines: 60", "max-lines: 9"))
@@ -380,14 +380,14 @@ class WriteTests(unittest.TestCase):
     def test_the_branch_is_made_once(self):
         w = World(self)
         self.assertEqual(w.write([S()]).returncode, 0)
-        self.assertRefused(w, [S("e2e/tests/shop/other.spec.ts")], "the branch testpilot/discover-7 already exists")
+        self.assertRefused(w, [S("e2e/tests/discover/shop/other.spec.ts")], "the branch testpilot/discover-7 already exists")
 
     def test_a_link_in_the_way_is_refused(self):
         def setup(repo):
-            (repo / "e2e/tests").mkdir(parents=True)
-            os.symlink("../../outside", repo / "e2e/tests/shop")
+            (repo / "e2e/tests/discover").mkdir(parents=True)
+            os.symlink("../../../outside", repo / "e2e/tests/discover/shop")
         w = World(self, setup=setup)
-        self.assertRefused(w, [S("e2e/tests/shop/new.spec.ts")], "through a link")
+        self.assertRefused(w, [S("e2e/tests/discover/shop/new.spec.ts")], "through a link")
 
     def test_hooks_in_the_repository_do_not_run(self):
         w = World(self)
@@ -442,19 +442,36 @@ class WriteTests(unittest.TestCase):
             with self.subTest(origin=origin):
                 self.assertRefused(w, [S()], "--origin must be the confirmed address", origin=origin)
 
+    def test_the_test_repository_comes_from_the_taken_request_and_its_clone_from_repos(self):
+        w = World(self)
+        w.set_profile(repo=None, repoPath=None, repos={"github.com/Acme/Shop": str(w.repo)})  # the profile no longer names the repository: TestBench does
+        marker = w.agent / ".testpilot" / "active.json"
+        marker.write_text(json.dumps({"request": 8, "kind": "discover", "testRepo": {"repo": "acme/shop", "base": "main"}}))
+        self.assertRefused(w, [S()], "the taken request is 8, not 7")
+        marker.write_text(json.dumps({"request": 7, "kind": "discover", "testRepo": {"repo": "acme/shop", "base": "main"}}))
+        p = w.write([S()])
+        self.assertEqual(p.returncode, 0, p.out)
+        self.assertIn("branch: testpilot/discover-7", p.out)
+        w.set_profile(repos={})
+        p = w.run("check")
+        self.assertIn('add "repos": {"github.com/acme/shop"', p.out)
+
     def test_a_code_discover_writes_specs_that_use_paths_only(self):
         w = World(self)
         rel = spec('await page.goto("/cart");\n  const r = await page.request.get("/api/standings");\n  expect(r.status()).toBe(200);')  # a code discover may read the app's own API
-        p = w.write([S(content=rel)], paths_only=True)
+        code = "e2e/tests/code/shop/cart.spec.ts"
+        self.assertRefused(w, [S(content=rel)], "must be <tests folder>/code/<area>/<flow>.spec.ts", paths_only=True)  # a code discover writes under code/, never under discover/
+        self.assertRefused(w, [S(code, rel)], "must be <tests folder>/discover/<area>/<flow>.spec.ts")  # and a discover never under code/
+        p = w.write([S(code, rel)], paths_only=True)
         self.assertEqual(p.returncode, 0, p.out)
         self.assertIn("branch: testpilot/discover-7", p.out)
-        self.assertRefused(w, [S(content=GOOD)], "a spec of a code discover uses paths only", paths_only=True)
-        self.assertRefused(w, [S(content=rel)], "not both", paths_only=True, origin="https://shop.example.com:1")
+        self.assertRefused(w, [S("e2e/tests/code/shop/other.spec.ts", GOOD)], "a spec of a code discover uses paths only", paths_only=True)
+        self.assertRefused(w, [S(code, rel)], "not both", paths_only=True, origin="https://shop.example.com:1")
 
     def test_a_spec_with_forbidden_text_is_refused_through_the_tool_too(self):
         w = World(self)
         self.assertRefused(w, [S(content=spec('await fetch("https://shop.example.com/");'))], "uses fetch")
-        self.assertRefused(w, [S(), S("e2e/tests/shop/bad.spec.ts", spec('await page.goto("https://evil.example.com/");'))], "other than the confirmed one")  # one bad spec stops all of them
+        self.assertRefused(w, [S(), S("e2e/tests/discover/shop/bad.spec.ts", spec('await page.goto("https://evil.example.com/");'))], "other than the confirmed one")  # one bad spec stops all of them
 
 
 BAD_CONTENT = (
@@ -548,7 +565,8 @@ class TemplateTests(unittest.TestCase):
         # the one rule that is the person's own word is shown but never switched on in a template that people copy
         self.assertRegex(text, r"(?m)^# protection-confirmed: ")
         self.assertEqual(rules["protection-confirmed"], "")
-        self.assertIsNone(spec_git.check_path("e2e/tests/shop/cart.spec.ts", rules))
+        self.assertIsNone(spec_git.check_path("e2e/tests/discover/shop/cart.spec.ts", rules))
+        self.assertIsNone(spec_git.check_path("e2e/tests/code/shop/cart.spec.ts", rules, "code"))
         self.assertIsNotNone(spec_git.check_path("e2e/support/shop/cart.spec.ts", rules))
 
     def test_the_profile_template_has_git_off(self):

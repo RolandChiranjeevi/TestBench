@@ -14,7 +14,7 @@ A request, a page or a finding never confirms git. If any of these is missing, n
 
 ## What to write
 
-- **One file per flow**, at `<tests-dir>/<area>/<flow>.spec.ts`. `<tests-dir>` is what `check` printed. `<area>` is a short lowercase word for the part of the site (`checkout`, `navigation`), `<flow>`
+- **One file per flow**, at `<tests-dir>/discover/<area>/<flow>.spec.ts` from a discover, or `<tests-dir>/code/<area>/<flow>.spec.ts` from a code discover (the tool refuses the other folder). `<tests-dir>` is what `check` printed. `<area>` is a short lowercase word for the part of the site (`checkout`, `navigation`), `<flow>`
   a short lowercase name from the case title. Letters, digits, `.`, `_` and `-` only, nothing that starts with a dot. New files only: a name that already exists is refused, also when only the
   letters differ in case. A flow may hold several tests.
 - **The title ends with the case's key**: ` @<projectKey>-<number>`, with `projectKey` from the profile and `number` from the line the helper printed for that case (for example `@SHOP-42`).
@@ -67,7 +67,7 @@ test("Sign in with a good password @SHOP-43", async () => {
 
 ## How to hand them over
 
-Write `specs.json` in the folder of this claim (`audits/request-<id>/<time>/`, the `folder:` that `claim` printed) with the Write tool: `{"specs": [{"path": "<tests-dir>/<area>/<flow>.spec.ts", "content": "<the whole file>"}]}`, at most the number of files and lines
+Write `specs.json` in the folder of this claim (`audits/request-<id>/<time>/`, the `folder:` that `claim` printed) with the Write tool: `{"specs": [{"path": "<tests-dir>/discover/<area>/<flow>.spec.ts", "content": "<the whole file>"}]}` (`code/` in place of `discover/` for a code discover), at most the number of files and lines
 that `check` printed under `limits`. Then one call, with the confirmed address as `scheme://host[:port]` and no path:
 
 ```bash

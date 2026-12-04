@@ -228,6 +228,17 @@ class HelperMarks(unittest.TestCase):
         for bad in (ok.replace("12 files", "app.py and 11 files"), ok + " Rotate the AWS key.", "Code discover done.", ok.replace("read.", "read, 3 spec files on testpilot/discover-31.")):
             self.assertIsNone(self.rc.CODE_NOTE.fullmatch(bad), bad)
 
+    def test_the_projects_test_repository_goes_in_the_marker_of_a_discover_and_a_code_discover_only(self):
+        t = {"repo": "acme/shop-e2e", "base": "main"}
+        for kind in ("discover", "code-discover"):
+            self.rc.mark({"id": 30, "kind": kind, "claimedAt": "2026-11-30T09:32:56Z", "options": {}, "code": {"repo": "github.com/acme/shop", "branch": "main"}, "testRepo": t}, "observe", "live")
+            self.assertEqual(json.loads(Path(".testpilot/active.json").read_text()).get("testRepo"), t, kind)
+        self.rc.mark({"id": 30, "kind": "loadtest", "claimedAt": "2026-11-30T09:32:56Z", "testRepo": t}, "full")
+        self.assertNotIn("testRepo", json.loads(Path(".testpilot/active.json").read_text()))
+        for bad in ({"repo": "acme/shop e2e"}, {"repo": "../x/y"}, {"repo": "acme/shop", "base": "a..b"}, "acme/shop", None):
+            self.assertIsNone(self.rc.test_repo_of(bad), bad)
+        self.assertEqual(self.rc.test_repo_of({"repo": "acme/shop"}), {"repo": "acme/shop", "base": "main"})
+
     def test_an_old_session_note_is_not_used(self):
         Path(".testpilot/claiming.json").write_text(json.dumps({"session": SESSION, "at": time.time() - 3600}))
         self.rc.mark({"id": 30, "kind": "loadtest", "claimedAt": "2026-11-30T09:32:56Z"}, "full")

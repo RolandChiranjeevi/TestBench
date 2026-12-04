@@ -147,7 +147,7 @@ class PushDoesExactlyOneThing(unittest.TestCase):
         self.assertNotIn("draft", body)
         self.assertIn("1 new spec file under e2e/tests", body["body"])
         self.assertIn("the agent never merges", body["body"])
-        self.assertIn("- e2e/tests/shop/cart.spec.ts", body["body"])
+        self.assertIn("- e2e/tests/discover/shop/cart.spec.ts", body["body"])
         self.assertEqual({c[1] for c in api.calls}, {"/repos/acme/shop", f"/repos/acme/shop/git/ref/heads/{BRANCH}", "/repos/acme/shop/git/ref/heads/main", "/repos/acme/shop/pulls"}, "only these four calls, all of this one repository")
         self.assertNotIn(TOKEN, out)
         argv = " ".join(" ".join(a[0][0]) for a in spy)
@@ -244,7 +244,7 @@ class PushRefusesEverythingElse(unittest.TestCase):
         w.wrote()
         wt = w.tmp / "wt"
         base.sh(w.repo, "worktree", "add", "-q", str(wt), BRANCH)
-        (wt / "e2e/tests/shop/extra.spec.ts").write_text('test("x @CASE-9", async () => {});\n')
+        (wt / "e2e/tests/discover/shop/extra.spec.ts").write_text('test("x @CASE-9", async () => {});\n')
         base.sh(wt, "add", "-A")
         base.sh(wt, "commit", "-qm", "extra", "--no-verify")
         base.sh(w.repo, "worktree", "remove", "--force", str(wt))
@@ -255,8 +255,8 @@ class PushRefusesEverythingElse(unittest.TestCase):
             (wt / "README.md").write_text("changed\n")
 
         def notes(wt):
-            (wt / "e2e/tests/shop").mkdir(parents=True, exist_ok=True)
-            (wt / "e2e/tests/shop/notes.md").write_text("n\n")
+            (wt / "e2e/tests/discover/shop").mkdir(parents=True, exist_ok=True)
+            (wt / "e2e/tests/discover/shop/notes.md").write_text("n\n")
 
         def outside(wt):
             (wt / "e2e/support").mkdir(parents=True, exist_ok=True)
@@ -274,12 +274,12 @@ class PushRefusesEverythingElse(unittest.TestCase):
 
     def test_a_branch_that_changes_a_spec_that_already_exists_is_refused_because_only_new_files_are_pushed(self):
         def setup(repo):
-            (repo / "e2e/tests/shop").mkdir(parents=True)
-            (repo / "e2e/tests/shop/old.spec.ts").write_text('test("old @SHOP-1", async () => {});\n')
+            (repo / "e2e/tests/discover/shop").mkdir(parents=True)
+            (repo / "e2e/tests/discover/shop/old.spec.ts").write_text('test("old @SHOP-1", async () => {});\n')
         w = PrWorld(self, setup=setup)
         wt = w.tmp / "wt"
         base.sh(w.repo, "worktree", "add", "-q", "-b", BRANCH, str(wt), "origin/main")
-        (wt / "e2e/tests/shop/old.spec.ts").write_text('test("old @SHOP-1 changed", async () => {});\n')
+        (wt / "e2e/tests/discover/shop/old.spec.ts").write_text('test("old @SHOP-1 changed", async () => {});\n')
         base.sh(wt, "add", "-A")
         base.sh(wt, "commit", "-qm", "changed an existing spec", "--no-verify")
         base.sh(w.repo, "worktree", "remove", "--force", str(wt))
