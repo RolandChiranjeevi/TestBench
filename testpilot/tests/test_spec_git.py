@@ -88,8 +88,9 @@ class World:
         (self.agent / rel).write_text(json.dumps({"specs": items}))
         return rel
 
-    def write(self, items=None, *, rel=None, confirmed="local", origin=ORIGIN, env=None):
-        return self.run("write", "7", "--confirmed", confirmed, "--origin", origin, "--specs", rel or self.specs(items), env=env)
+    def write(self, items=None, *, rel=None, confirmed="local", origin=ORIGIN, env=None, paths_only=False):
+        where = ["--paths-only"] + (["--origin", origin] if origin != ORIGIN else []) if paths_only else ["--origin", origin]
+        return self.run("write", "7", "--confirmed", confirmed, *where, "--specs", rel or self.specs(items), env=env)
 
     def state(self):
         return (sh(self.repo, "for-each-ref", "--format=%(refname) %(objectname)").stdout, sh(self.repo, "worktree", "list", "--porcelain").stdout, sorted(os.listdir(self.tmpdir)), sh(self.repo, "status", "--porcelain").stdout)
@@ -441,6 +442,15 @@ class WriteTests(unittest.TestCase):
             with self.subTest(origin=origin):
                 self.assertRefused(w, [S()], "--origin must be the confirmed address", origin=origin)
 
+    def test_a_code_discover_writes_specs_that_use_paths_only(self):
+        w = World(self)
+        rel = spec('await page.goto("/cart");\n  const r = await page.request.get("/api/standings");\n  expect(r.status()).toBe(200);')  # a code discover may read the app's own API
+        p = w.write([S(content=rel)], paths_only=True)
+        self.assertEqual(p.returncode, 0, p.out)
+        self.assertIn("branch: testpilot/discover-7", p.out)
+        self.assertRefused(w, [S(content=GOOD)], "a spec of a code discover uses paths only", paths_only=True)
+        self.assertRefused(w, [S(content=rel)], "not both", paths_only=True, origin="https://shop.example.com:1")
+
     def test_a_spec_with_forbidden_text_is_refused_through_the_tool_too(self):
         w = World(self)
         self.assertRefused(w, [S(content=spec('await fetch("https://shop.example.com/");'))], "uses fetch")
@@ -495,6 +505,20 @@ class ContentTests(unittest.TestCase):
         for i, text in enumerate(GOOD_CONTENT):
             with self.subTest(i):
                 self.assertIsNone(spec_git.check_content(text, ORIGIN))
+
+    def test_without_a_confirmed_address_every_full_address_is_refused(self):
+        for text in (GOOD, spec('await page.goto("http://localhost:5000/");'), spec('await page.goto("https://api.example.com/x");')):
+            self.assertIn("uses paths only", spec_git.check_content(text, None))
+        self.assertIsNone(spec_git.check_content(spec('await page.goto("/login");'), None))
+
+    def test_a_code_discover_may_read_its_own_api_and_nothing_more(self):
+        fixture = lambda body: spec(body).replace("async ({ page })", "async ({ page, request })")
+        for text in (fixture('const r = await request.get("/api/standings");\n  expect(r.status()).toBe(200);'), spec('const r = await page.request.head("/");')):
+            self.assertIsNone(spec_git.check_content(text, None), text)
+        for body in ('await request.post("/scores", { data: {} });', "await request.get(path);", 'await request.delete("/x");', "await request.newContext();", 'await request.get("//evil.example/x");',
+                     'await request.fetch("/x", { method: "POST" });', 'await request.put("/x");'):
+            self.assertIn("in a way a code discover may not", spec_git.check_content(fixture(body), None) or "", body)
+        self.assertIn("uses request", spec_git.check_content(fixture('await request.get("/x");'), ORIGIN), "a discover still may not")
 
     def test_the_address_of_another_origin_would_be_accepted_only_if_confirmed(self):
         text = spec('await page.goto("https://other.example.com/x");')

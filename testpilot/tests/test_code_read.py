@@ -199,6 +199,8 @@ class Skill(unittest.TestCase):
             used.add(called)
         self.assertEqual({a for t, a in used if t == "code_read"}, {"check", "list", "read", "search", "scan"})
         self.assertEqual({a for t, a in used if t == "request_call"}, {"known", "findings", "complete"})
+        self.assertEqual({a for t, a in used if t == "spec_git"}, {"write", "push"})
+        self.assertIn("--paths-only", next(c for c in commands if "spec_git.py write" in c), "a code discover confirmed no address")
 
     def test_the_done_note_of_the_skill_is_one_the_helper_takes(self):
         sys.path.insert(0, str(ROOT / "testpilot" / "tools"))
