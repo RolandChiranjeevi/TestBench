@@ -69,6 +69,10 @@ class Guard(unittest.TestCase):
         for name, inp in (("Read", {"file_path": "/elsewhere/repo/app.py"}), ("Grep", {"pattern": "x", "path": "/elsewhere/repo"}), ("Glob", {"pattern": "**/*.py", "path": "/elsewhere"}), ("Read", {"file_path": "../repo/app.py"})):
             self.assertEqual(self.call(name, **inp), "deny", (name, inp))
         self.assertIsNone(self.call("Read", file_path=str(ROOT / ".claude/skills/testpilot-requests/SKILL.md")), "the skill files are read as usual")
+        projects = Path.home() / ".claude" / "projects" / "-Users-x"
+        self.assertIsNone(self.call("Read", file_path=str(projects / SESSION / "tool-results" / "b5q8.txt")), "a long output of this session's own tool calls (live run #50)")
+        for other in (projects / "s-2" / "tool-results" / "b.txt", projects / SESSION / "tool-results" / ".." / ".." / "s-2.jsonl", Path("/tmp") / SESSION / "tool-results" / "b.txt"):
+            self.assertEqual(self.call("Read", file_path=str(other)), "deny", other)
         self.assertEqual(self.call("Write", file_path=str(self.folder / "findings.json")), "allow", "the claim folder")
         self.mark(mode="read")
         self.assertIsNone(self.call("Read", file_path="/elsewhere/repo/app.py"), "only a code-discover is held to code_read")
