@@ -10,6 +10,25 @@ before you push it. If something goes wrong because a protection was missing, th
 How a request asks for this, and what the agent shows you, is in [agent-requests.md](agent-requests.md#spec-files-on-a-local-branch-git-mode-local). The one-time setup of the agent itself is in
 [agent-quickstart.md](agent-quickstart.md). This page is only about the repository.
 
+## 0. Link the test repository in Testbench, and commit the starter files
+
+Each Testbench project has **one test repository**: the GitHub repository where its test cases live as Playwright specs. It may be public or private, and it may be the same repository a code
+discover reads (the specs then go on a branch of their own there).
+
+1. **Settings → Project → Test repository.** Choose one of the project's connected repositories, or **Connect a repository** (owner/name). Set the base branch if it is not `main`. Every request
+   now carries it (`testRepo`), so the agent knows where specs go; Testbench keeps only owner/name and the branch, never a path or a token.
+2. **Starter files…** shows the files to commit once to the base branch, filled in for the project:
+   - `.github/workflows/testbench-e2e.yml`: runs the specs on every pull request and on a push to the base branch, with `contents: read` and **no secret**, and keeps the results as the artifact
+     `testbench-results`;
+   - `playwright.config.ts`: the projects `discover` (`e2e/tests/discover`) and `code` (`e2e/tests/code`), the address from `BASE_URL`, and the JSON and JUnit reports;
+   - `TESTPILOT.md` (section 1), `package.json`, `.gitignore`, and the two empty test folders.
+
+   Commit them yourself: the agent never writes `.github/`, `package.json` or `playwright.config.ts`. Then set the repository **variable** `BASE_URL` (Settings > Secrets and variables > Actions >
+   Variables) to where the app runs, push, and run `git fetch origin` in your clone.
+3. **The results come back by themselves.** Turn on automatic import for the repository under **Import**: Testbench fetches the artifact of each finished workflow run and makes a run of it, and the
+   `@<projectKey>-<number>` in each test's title links it to its test case. The workflow needs no Testbench secret, so this works with a Testbench that only runs on your own machine, and with
+   pull requests from forks. A **private** repository needs a GitHub token on the Testbench server that can read it (`GITHUB_TOKEN`, or `gh auth login` where the server runs).
+
 ## What you need
 
 - A **checkout** of the repository that holds (or will hold) the Playwright tests, with `origin` pointing at GitHub: `https://github.com/<owner>/<name>` or `git@github.com:<owner>/<name>.git`. The tool
@@ -44,7 +63,17 @@ starts with a dot. Only **new** files are made: a name that already exists on th
 
 ## 2. The profile: where your checkout is
 
-In `.testpilot/projects/<key>.json` of the agent's folder (a template is `testpilot/config/projects/shop.example.json`). These live only in the agent's folder: a request can never set them.
+In `.testpilot/projects/<key>.json` of the agent's folder, or `~/.testpilot/projects/<key>.json` (a template is `testpilot/config/projects/shop.example.json`). These live only on your machine: a request
+can never set them.
+
+**With a test repository linked in Testbench (section 0)**, the repository and base branch come from the request, and the profile only says where your clone is, in `repos` (the same map a code
+discover uses to find the repository it reads):
+
+```json
+{ "gitMode": "local", "repos": { "github.com/<owner>/<name>": "/absolute/path/to/your/clone" } }
+```
+
+`spec_git.py check` says exactly which line to add when it is missing. **Without one**, the fields below say which repository it is, as before:
 
 | Field | Meaning |
 |---|---|

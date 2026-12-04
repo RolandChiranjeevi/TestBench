@@ -7,9 +7,12 @@ again, on any branch, is added to that bug instead of making a new one. Agent au
 git push → CI runs the tests → CI sends the results → Testbench makes or updates one bug per failing test → a person reviews, prioritises, assigns and closes it
 ```
 
+**For a run of your specs** (results per test case, not bugs), the simplest way is the project's **test repository** with its starter workflow: it needs no secret, and Testbench fetches
+the results itself ([agent-git-setup.md](agent-git-setup.md), section 0). This page is about the other way: CI sends failing tests to Testbench as bugs.
+
 ## Set up
 
-1. In Testbench open **Bug reports → CI** and **Create token**. The token is shown once; only a hash is kept. A token works for one project and can be revoked. Making and revoking a token is written to the audit log (who, and the token's name and prefix, never the token).
+1. In Testbench open **Settings → Agent access**, CI tokens, and **Create token**. The token is shown once; only a hash is kept. A token works for one project and can be revoked. Making and revoking a token is written to the audit log (who, and the token's name and prefix, never the token).
 2. Store it as a secret in your CI. Never put it in code or logs.
 3. Send the results. For GitHub Actions and Playwright see [the example](../examples/github-actions/testbench-report.yml) and
    [`scripts/ci-report.mjs`](../scripts/ci-report.mjs): one file without dependencies that reads `test-results/results.json` (Playwright's JSON reporter).
