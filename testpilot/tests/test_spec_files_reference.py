@@ -102,9 +102,11 @@ class ReferenceTests(unittest.TestCase):
 
     def test_the_path_it_describes_is_one_the_tool_accepts_and_it_says_a_title_ends_with_the_key(self):
         rules = spec_git.parse_rules((CONFIG / "TESTPILOT.example.md").read_text())
-        self.assertIsNone(spec_git.check_path("e2e/tests/checkout/pay.spec.ts", rules))
+        self.assertIsNone(spec_git.check_path("e2e/tests/discover/checkout/pay.spec.ts", rules))
+        self.assertIsNone(spec_git.check_path("e2e/tests/code/checkout/pay.spec.ts", rules, "code"))
         text = flat(REF)
-        self.assertIn("`<tests-dir>/<area>/<flow>.spec.ts`", text)
+        self.assertIn("`<tests-dir>/discover/<area>/<flow>.spec.ts`", text)
+        self.assertIn("`<tests-dir>/code/<area>/<flow>.spec.ts`", text)
         self.assertIn("**The title ends with the case's key**: ` @<projectKey>-<number>`", text)
 
     def test_it_says_the_agent_never_runs_a_spec_or_git_and_when_nothing_is_written(self):

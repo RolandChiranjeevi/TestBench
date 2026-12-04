@@ -146,7 +146,9 @@ def mark(q, permission, project=None):
     with open(os.path.join(CONFIG, "active.json"), "w") as f:
         json.dump({"request": q["id"], "kind": q["kind"], "mode": mode, "folder": os.path.abspath(folder) if folder else None, "markedAt": time.time(), "session": session,
                    # a code-discover: the repository and branch code_read.py may read, and the profile that maps the repository to its clone
-                   **({"code": code_of(q.get("code")), "project": project} if q["kind"] == "code-discover" else {})}, f)
+                   **({"code": code_of(q.get("code")), "project": project} if q["kind"] == "code-discover" else {}),
+                   # the project's test repository, where spec_git.py writes (its clone comes from the profile's `repos`)
+                   **({"testRepo": test_repo_of(q.get("testRepo"))} if q["kind"] in ("discover", "code-discover") and test_repo_of(q.get("testRepo")) else {})}, f)
 
 
 BROWSER_OUTPUT = os.path.join(os.path.expanduser("~"), ".testpilot", "browser-output")  # the plugin's browser writes its own snapshots here (testpilot/tools/browser.py)
@@ -158,6 +160,14 @@ def code_of(c):
         return None
     return {"repo": re.sub(r"[^A-Za-z0-9._/-]", "", c["repo"])[:300], "branch": re.sub(r"[^A-Za-z0-9._/-]", "", c["branch"])[:200],
             "gitMode": c.get("gitMode") if c.get("gitMode") in ("off", "local", "pr") else "off"}  # what the person chose for spec files: a preselection, never a permission
+
+
+def test_repo_of(t):
+    """The project's test repository as TestBench named it ({"repo": "owner/name", "base": branch}), or None. spec_git.py reads it from the marker and checks it again."""
+    if not isinstance(t, dict) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}", str(t.get("repo", ""))):
+        return None
+    base = str(t.get("base") or "main")
+    return {"repo": t["repo"], "base": base} if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}", base) and ".." not in base else None
 
 
 def marked_kind(rid):
@@ -427,6 +437,7 @@ def show(data, code, action, rid, tag=None, permission=None):
             **({"options": options_of(q.get("options"))} if q["kind"] == "discover" and q.get("options") is not None else {}),
             **({"loadOptions": load_options_of(q.get("loadOptions"))} if q["kind"] == "loadtest" and q.get("loadOptions") is not None else {}),
             **({"code": code_of(q.get("code"))} if q["kind"] == "code-discover" else {}),
+            **({"testRepo": test_repo_of(q.get("testRepo"))} if q["kind"] in ("discover", "code-discover") and test_repo_of(q.get("testRepo")) else {}),
         }))
         if action == "claim":
             mark(q, permission, (tag or {}).get("project"))
