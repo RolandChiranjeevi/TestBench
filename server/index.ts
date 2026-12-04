@@ -1958,6 +1958,8 @@ const requestBody = z.object({
   // A code-discover request: the repository name from the agent's profile and the branch it reads as origin/<branch> (checked by createRequest: patterns only).
   repo: z.string().max(200).optional(),
   branch: z.string().max(500).optional(),
+  // A code-discover: whether it may put Playwright specs in the project's test repository (off, local or pr; checked by createRequest). A preselection, never a permission.
+  gitMode: z.string().max(20).optional(),
 });
 // For a run request the entry also names the run that was made and how many cases it holds; for the others it is as before.
 const requestAudit = (req: FastifyRequest, action: string, r: { id: number; projectId: number; kind: string; runId?: number | null; caseCount?: number; options?: { targetMode: string; gitMode: string; production: boolean } | null }, label = actorName(), userId: number | null = actorUserId()) =>

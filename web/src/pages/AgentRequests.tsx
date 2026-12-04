@@ -112,6 +112,9 @@ function RequestCard({ r, onCancel, cancelling, waiting, onRunNext, putting }: {
         ) : (
           <span className="muted">the run has been deleted</span>
         )}
+        {r.kind === "code-discover" && r.code && r.code.gitMode !== "off" && (
+          <span className="chip" title="What the person chose for spec files. A preselection for the agent's one confirmation, never a permission." data-code-git={r.id}>specs: {r.code.gitMode === "pr" ? "pull request" : "local branch"}</span>
+        )}
         {r.kind === "run" && <span className="muted">{r.caseCount} {r.caseCount === 1 ? "case" : "cases"} at <code className="inline mono" style={{ overflowWrap: "anywhere" }}>{r.targetUrl}</code></span>}
         {r.kind === "run" && progressLabel(r.progress) && <span className="chip" title={PROGRESS_TITLE}>{progressLabel(r.progress)}</span>}
         {r.environment && <span className="chip">{r.environment}</span>}
@@ -414,6 +417,7 @@ function DiscoverModal({ onClose }: { onClose: () => void }) {
 function CodeDiscoverModal({ onClose }: { onClose: () => void }) {
   const [repo, setRepo] = useState("");
   const [branch, setBranch] = useState("main");
+  const [gitMode, setGitMode] = useState<(typeof GIT_MODES)[number]["value"]>("off");
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [made, setMade] = useState<AgentRequest | null>(null);
@@ -434,7 +438,7 @@ function CodeDiscoverModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button needs="admin" variant="primary" disabled={!!missing || make.isPending} title={missing} onClick={() => make.mutate({ kind: "code-discover", repo, branch, name, note })}>Make request</Button>
+          <Button needs="admin" variant="primary" disabled={!!missing || make.isPending} title={missing} onClick={() => make.mutate({ kind: "code-discover", repo, branch, gitMode, name, note })}>Make request</Button>
         </>
       }
     >
@@ -455,6 +459,17 @@ function CodeDiscoverModal({ onClose }: { onClose: () => void }) {
           <label htmlFor="rq-code-branch">Branch</label>
           <input id="rq-code-branch" className="input mono" placeholder="main" value={branch} maxLength={200} onChange={(e) => setBranch(e.target.value)} />
         </div>
+        <fieldset style={GROUP} data-code-git-choice>
+          <legend style={LEGEND}>Playwright specs from the test cases, in the project's test repository</legend>
+          {GIT_MODES.map((m) => (
+            <label key={m.value} className="row" style={{ gap: 6 }} title={m.title}>
+              <input type="radio" name="rq-code-git" checked={gitMode === m.value} onChange={() => setGitMode(m.value)} /> {m.label}
+            </label>
+          ))}
+          <span className="faint" style={{ fontSize: "var(--fs-sm)" }}>
+            The test repository and its rules (TESTPILOT.md) are the project's own, as for a discover. The specs use paths only, so the test repository's own configuration says where the app runs.
+          </span>
+        </fieldset>
         <NoteField note={note} setNote={setNote} />
       </EditScope>
     </Modal>
