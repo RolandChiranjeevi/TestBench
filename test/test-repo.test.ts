@@ -44,13 +44,16 @@ describe("the test repository of a project", () => {
 });
 
 describe("a run that brings the same tests in two reports", () => {
-  const t = (title: string, file: string): ParsedTest => ({ file, suitePath: "", title, fullName: title, status: "passed", flaky: false, durationMs: 1, error: "", tags: [] });
+  const t = (title: string, file: string, suitePath = ""): ParsedTest => ({ file, suitePath, title, fullName: title, status: "passed", flaky: false, durationMs: 1, error: "", tags: [] });
   const report = (format: ParsedReport["format"], framework: ParsedReport["framework"], tests: ParsedTest[]): ParsedReport => ({ format, framework, startedAt: null, tests });
 
   it("keeps only the Playwright JSON when a JUnit report holds the same tests, even when that JUnit is not recognised as Playwright's", () => {
-    const json = report("playwright-json", "playwright", [t("/calc adds two numbers @SD-188", "code/calc/calc.spec.ts"), t("A wrong password is refused @SD-194", "code/access/login.spec.ts")]);
-    const junit = report("junit", "junit", [t("/calc adds two numbers @SD-188", ""), t("A wrong password is refused @SD-194", "")]); // live run #51: no " › ", so framework "junit"
+    // The shape the parser gives for the real artifact of live run #51: the JSON title ends with the project, the JUnit has the file as its suite and no " › ".
+    const json = report("playwright-json", "playwright", [t("/calc adds two numbers @SD-188 [code]", "code/calc/calc.spec.ts"), t("A wrong password is refused @SD-194 [code]", "code/access/login.spec.ts")]);
+    const junit = report("junit", "junit", [t("/calc adds two numbers @SD-188", "", "code/calc/calc.spec.ts"), t("A wrong password is refused @SD-194", "", "code/access/login.spec.ts")]);
     assert.deepEqual(dedupeReports([json, junit]), [json]);
+    const elsewhere = report("junit", "junit", [t("/calc adds two numbers @SD-188", "", "other/calc.spec.ts")]);
+    assert.deepEqual(dedupeReports([json, elsewhere]), [json, elsewhere], "the same title in another file is another test");
   });
 
   it("keeps a JUnit report of other tests, and every report when there is no JSON", () => {
