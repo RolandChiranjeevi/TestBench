@@ -1103,9 +1103,13 @@ CREATE INDEX IF NOT EXISTS requirement_attachments_req ON requirement_attachment
     ["last_error", "TEXT NOT NULL DEFAULT ''"],
     // Workflows (ids or file names, comma separated) allowed to deliver audit packages. Empty allows none.
     ["audit_workflows", "TEXT NOT NULL DEFAULT ''"],
+    // The project's test repository (server/testrepo.ts): where its specs live and its runs come from. At most one per project (the index below), and its base branch.
+    ["test_repo", "INTEGER NOT NULL DEFAULT 0"],
+    ["base_branch", "TEXT NOT NULL DEFAULT 'main'"],
   ] as const) {
     if (!hasColumn("github_sources", col)) d.exec(`ALTER TABLE github_sources ADD COLUMN ${col} ${def}`);
   }
+  d.exec("CREATE UNIQUE INDEX IF NOT EXISTS github_sources_one_test_repo ON github_sources(project_id) WHERE test_repo = 1");
   // Runs the checker has dealt with, so ones that can never be imported (no test artifacts) aren't retried forever.
   d.exec(`
 CREATE TABLE IF NOT EXISTS github_seen (

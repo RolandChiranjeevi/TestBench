@@ -15,6 +15,7 @@ import { getTheme, setTheme, type Theme } from "../theme";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { MembersSection } from "./Members";
+import { TestRepoCard } from "../components/TestRepoCard";
 import { useAccess } from "../components/Access";
 import { can, needsText, SETTINGS_NEEDS, visibleSettings } from "../access";
 
@@ -551,6 +552,7 @@ function ProjectSection({ pid }: { pid: number }) {
         </div>
         <div className="row"><Button onClick={() => setRenaming(true)}><Pencil size={14} /> Rename</Button></div>
       </Card>
+      <TestRepoCard pid={pid} />
       <Card title="Delete this project">
         <div className="muted">Permanently deletes the project and everything in it. You are asked to type the key first, and a backup is saved before when automatic backups are on.</div>
         <div className="row"><Button style={{ color: "var(--failed-fg)" }} onClick={() => setDeleting(true)}><Trash2 size={14} /> Delete this project…</Button></div>

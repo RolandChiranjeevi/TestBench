@@ -70,6 +70,7 @@ export const ACCESS: Record<string, Need> = {
   "GET /api/projects/:id/test-account": a(), "PUT /api/projects/:id/test-account": a(), "DELETE /api/projects/:id/test-account": a(),
   "GET /api/projects/:id/destination": a(), "PUT /api/projects/:id/destination": a(), "DELETE /api/projects/:id/destination": a(), "POST /api/projects/:id/destination/teams": a(),
   "GET /api/projects/:id/github-sources": a(), "POST /api/projects/:id/github-sources": a(), "PATCH /api/github-sources/:id": a("githubsource"), "DELETE /api/github-sources/:id": a("githubsource"),
+  "PATCH /api/github-sources/:id/test-repo": a("githubsource"), "GET /api/projects/:id/test-repo/starter": a(),
   "POST /api/github-sources/:id/check": a("githubsource"), "GET /api/github-sources/:id/runs": t("githubsource"), "POST /api/github-sources/:id/runs/:runId/import": t("githubsource"),
   // own specs (S2): people only, through the UI. No agent token opens any of these routes.
   "GET /api/projects/:id/specs": v(), "POST /api/projects/:id/specs": t(), "GET /api/specs/:id": v("spec"), "PATCH /api/specs/:id": t("spec"), "POST /api/specs/:id/rename": t("spec"), "POST /api/specs/:id/compare": v("spec"),

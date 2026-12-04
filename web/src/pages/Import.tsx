@@ -413,7 +413,7 @@ function ConclusionIcon({ run }: { run: WorkflowRun }) {
   return <XCircle size={14} style={{ ...style, color: "var(--skipped)" }} />;
 }
 
-function AddSourceModal({ onClose, onAdded }: { onClose: () => void; onAdded: (id: number) => void }) {
+export function AddSourceModal({ onClose, onAdded }: { onClose: () => void; onAdded: (id: number) => void }) {
   const { pid } = useParams();
   const qc = useQueryClient();
   const toast = useToast();
