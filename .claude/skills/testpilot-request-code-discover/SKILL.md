@@ -129,11 +129,11 @@ The fields of each kind (TestBench refuses a field that does not belong to the k
 | `kind` | Fields |
 |---|---|
 | `observation` | `title` (at most 300), `severity` (`info`, `low`, `medium`, `high`, `critical`), `evidence`, `recommendation`, `source` (at most 300), `key` |
-| `plan_item` | `title` (at most 200), `type`, `risk`, `priority` (`low`, `medium`, `high`, `critical`), `readiness` (`ready` or `needs-clarification`), `preconditions`, `testData`, `steps` as `[string]`, `acceptanceCriteria`, `automation`, `requirements` as `[string]`, and `ref` (a name of its own in the file, not sent) |
+| `plan_item` | `title` (at most 200), `type`, `risk`, `priority` (`low`, `medium`, `high`, `critical`), `readiness` (`ready` or `needs-clarification`), `preconditions`, `testData`, `steps` as `[string]`, `acceptanceCriteria`, `automation`, `requirements` as `[string]`, and `ref` (a name of its own in the file, not sent). **No `key`** |
 | `test_case` | `title`, `description`, `preconditions`, `priority`, `steps` as `[{"action", "expected"}]`, `key`, and `planItemRef` (the `ref` of a plan item before it in the file, not sent) |
-| `coverage_gap` | `description` (required, no `title`), `requirements` as `[string]` |
+| `coverage_gap` | `description` (required, no `title`), `requirements` as `[string]`. **No `key`** |
 
-A `key` is lower case, two or three parts joined by `:`, each of letters, digits, `.`, `_` and `-` (for example `secret:aws-access-key-id:config-py`).
+Only an `observation` and a `test_case` take a `key` here (TestBench refuses one on a plan item or a coverage gap). A `key` is lower case, two or three parts joined by `:`, each of letters, digits, `.`, `_` and `-` (for example `secret:aws-access-key-id:config-py`).
 
 Write **one** file, `findings.json`, in the folder of this claim (at most 50 findings; split into `findings-2.json` and so on if there are more), as `{"findings": [ ... ]}`:
 

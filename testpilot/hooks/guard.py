@@ -111,6 +111,12 @@ def inside(path, roots):
     return any(r and (p == os.path.realpath(r) or p.startswith(os.path.realpath(r) + os.sep)) for r in roots)
 
 
+def own_tool_output(path, session):
+    """True for a file where Claude Code keeps a long output of this session's own tool calls (live run #50: the list `known` printed was saved there, and the agent could not read it)."""
+    real = os.path.realpath(path)
+    return bool(session) and inside(real, [os.path.join(os.path.expanduser("~"), ".claude", "projects")]) and f"{os.sep}{session}{os.sep}tool-results{os.sep}" in real
+
+
 def guard_marked(call, mode, folder, state_path, request):
     name, args = call.get("tool_name", ""), call.get("tool_input") or {}
     held = f"TestPilot request {request} is being worked on"
@@ -120,7 +126,7 @@ def guard_marked(call, mode, folder, state_path, request):
             return decide("deny", f"{held}: a code-discover uses no browser.")
         if name in ("Read", "Grep", "Glob"):
             where = os.path.join(str(call.get("cwd") or os.getcwd()), str(args.get("file_path") or args.get("path") or ""))  # a relative path is the session's, an absolute one stays as it is
-            if not inside(where, [ROOT, folder, os.path.join(os.path.expanduser("~"), ".testpilot")]):
+            if not inside(where, [ROOT, folder, os.path.join(os.path.expanduser("~"), ".testpilot")]) and not own_tool_output(where, call.get("session_id")):
                 return decide("deny", f"{held}: a code-discover reads the repository only with testpilot/tools/code_read.py (list, read, search, scan). {name} is for the skill files and the claim folder.")
     if name == "Bash":
         command = str(args.get("command", ""))
