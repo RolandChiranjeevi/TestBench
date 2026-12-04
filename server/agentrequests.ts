@@ -6,6 +6,9 @@ import { audit } from "./accounts.ts";
 import { createManualRun } from "./runsuites.ts";
 import { fileMatchesSpec } from "./specs.ts";
 import { cleanLoadOptions, cleanLoadResult, isLocalHost, LOAD_VERDICTS, type LoadOptions } from "./loadtest.ts";
+import { testRepoOf } from "./testrepo.ts";
+
+const testRepoView = (projectId: number) => { const t = testRepoOf(projectId); return t ? { repo: t.repo, base: t.base } : null; };
 
 /**
  * Requests to a test agent. A person asks for something: look at a target (discover), run the failed automated tests of a run again (rerun), or run chosen test cases (run:
@@ -218,6 +221,8 @@ export function viewOf(r: Row, withCases = true) {
     delivered: null as Delivered | null,
     // A run request: how far its run has come. An agent that takes it again after a release sees from this what is left.
     progress: r.kind === "run" && r.run_id !== null ? runProgress(r.run_id) : null,
+    // The project's test repository (owner/name and base branch), where spec files go; null when the project has none. The agent's own profile maps it to a local clone.
+    testRepo: testRepoView(r.project_id),
   };
 }
 export type AgentRequest = ReturnType<typeof viewOf>;

@@ -134,6 +134,8 @@ export interface GithubSource {
   id: number; owner: string; repo: string; workflow: string; artifact_pattern: string; audit_workflows: string;
   auto_import: number; auto_since: string | null; branch_filter: string; default_milestone: string; last_checked_at: string | null; last_error: string;
   imported_count?: number; skipped_count?: number; last_skip_note?: string | null;
+  /** 1 for the project's test repository (server/testrepo.ts), and the branch its specs start from. */
+  test_repo: number; base_branch: string;
 }
 export interface CheckResult { imported: number; skipped: number; waiting: number; audits: number; auditsRejected: number; auditsBlocked: number; error: string | null; source: GithubSource }
 export interface WorkflowRun {

@@ -53,6 +53,7 @@ import { actorName, actorUserId, getDisplayName, setDisplayName } from "./actor.
 import { accountsState, AccountError, audit, revokeAllSessions, updateProfile } from "./accounts.ts";
 import { agentRequestOfRun, agentResultsEnabled, cancelRequest, loadTrend, claimRequest, completeRequest, createRequest, getLoadResult, listRequests, pendingForAgent, releaseRequest, RESULT_LIMITS, runNextRequest, setAgentResultsEnabled, submitLoadResult, submitResult } from "./agentrequests.ts";
 import { LOAD_LIMITS } from "./loadtest.ts";
+import { setTestRepo, starterFiles } from "./testrepo.ts";
 import { authenticateRequestToken, createRequestToken, isAgentRequestRoute, listRequestTokens, revokeRequestToken } from "./requesttokens.ts";
 import type { TokenKind, TokenMaker } from "./tokens.ts";
 import { createFinding, FINDING_LIMITS, findingBody } from "./agentfindings.ts";
@@ -2419,6 +2420,13 @@ app.patch("/api/github-sources/:id", (req) => {
     .prepare("UPDATE github_sources SET auto_import = ?, auto_since = ?, branch_filter = ?, default_milestone = ?, audit_workflows = ? WHERE id = ? RETURNING *")
     .get(on ? 1 : 0, since, body.branchFilter ?? cur.branch_filter, milestone, body.auditWorkflows ?? cur.audit_workflows, id);
 });
+
+// The project's test repository (server/testrepo.ts): mark one connected repository, with its base branch, or unmark it. And the files a person commits to it once.
+app.patch("/api/github-sources/:id/test-repo", (req) => {
+  const body = z.object({ testRepo: z.boolean(), baseBranch: z.string().trim().max(200).optional() }).parse(req.body);
+  return audited(() => ({ testRepo: setTestRepo(idParam(req), body.testRepo, body.baseBranch) }));
+});
+app.get("/api/projects/:id/test-repo/starter", (req) => audited(() => ({ files: starterFiles(idParam(req)) })));
 
 // Look for new runs right now instead of waiting for the next scheduled check.
 app.post("/api/github-sources/:id/check", async (req) => {
