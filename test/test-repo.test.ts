@@ -6,6 +6,8 @@ import { createRequest } from "../server/agentrequests.ts";
 import { db } from "../server/db.ts";
 import { setTestRepo, STARTER_ARTIFACT, starterFiles, testRepoOf } from "../server/testrepo.ts";
 import { makeProject } from "./helpers.ts";
+import { dedupeReports } from "../server/importers/bag.ts";
+import type { ParsedReport, ParsedTest } from "../server/importers/parse.ts";
 
 // The project's test repository (server/testrepo.ts): one connected repository marked as the place its specs live, the files a person commits to it once, and the agent's view of it.
 
@@ -41,6 +43,24 @@ describe("the test repository of a project", () => {
   });
 });
 
+describe("a run that brings the same tests in two reports", () => {
+  const t = (title: string, file: string): ParsedTest => ({ file, suitePath: "", title, fullName: title, status: "passed", flaky: false, durationMs: 1, error: "", tags: [] });
+  const report = (format: ParsedReport["format"], framework: ParsedReport["framework"], tests: ParsedTest[]): ParsedReport => ({ format, framework, startedAt: null, tests });
+
+  it("keeps only the Playwright JSON when a JUnit report holds the same tests, even when that JUnit is not recognised as Playwright's", () => {
+    const json = report("playwright-json", "playwright", [t("/calc adds two numbers @SD-188", "code/calc/calc.spec.ts"), t("A wrong password is refused @SD-194", "code/access/login.spec.ts")]);
+    const junit = report("junit", "junit", [t("/calc adds two numbers @SD-188", ""), t("A wrong password is refused @SD-194", "")]); // live run #51: no " › ", so framework "junit"
+    assert.deepEqual(dedupeReports([json, junit]), [json]);
+  });
+
+  it("keeps a JUnit report of other tests, and every report when there is no JSON", () => {
+    const json = report("playwright-json", "playwright", [t("cart @SD-1", "shop/cart.spec.ts")]);
+    const other = report("junit", "junit", [t("an API contract", "")]);
+    assert.deepEqual(dedupeReports([json, other]), [json, other]);
+    assert.deepEqual(dedupeReports([other]), [other]);
+  });
+});
+
 describe("the starter files of the test repository", () => {
   it("are made from the project's values, hold no secret, and keep the results as the artifact TestBench imports", () => {
     const p = makeProject(key());
@@ -58,6 +78,7 @@ describe("the starter files of the test repository", () => {
     assert.match(files["TESTPILOT.md"], /^mode-max: local/m);
     assert.match(files["playwright.config.ts"], /testDir: "e2e\/tests\/discover"[\s\S]*testDir: "e2e\/tests\/code"/);
     assert.match(files["playwright.config.ts"], /outputFile: "test-results\/results\.json"/);
+    assert.doesNotMatch(files["playwright.config.ts"], /junit/, "one report, so a run is never imported twice (live run #51)");
     assert.equal(JSON.parse(files["package.json"]).name, `${p.key.toLowerCase()}-e2e`);
   });
 });
