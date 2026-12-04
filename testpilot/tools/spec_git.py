@@ -3,6 +3,7 @@
 
     python3 -I testpilot/tools/spec_git.py check [--confirmed off|local|pr]
     python3 -I testpilot/tools/spec_git.py write <request number> --confirmed off|local|pr --origin https://the.confirmed.target --specs audits/request-<n>/specs.json
+    python3 -I testpilot/tools/spec_git.py write <request number> --confirmed off|local|pr --paths-only --specs audits/request-<n>/specs.json   (a code discover: it saw no address)
     python3 -I testpilot/tools/spec_git.py push <request number> --confirmed pr
 
 Run it from the folder that holds `.testpilot/`, or from any folder when the configuration is in `~/.testpilot/` (`repoPath` is then best given as an absolute path). The agent never runs `git` itself: this tool makes the few git calls it needs, from a fixed list (GIT_OK), with hooks off and no `GIT_*`
@@ -50,6 +51,10 @@ GIT_OK = {("rev-parse",), ("show",), ("ls-tree",), ("remote", "get-url"), ("work
 PATH_RX = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*")
 IMPORT_RX = re.compile(r"import \{[\w\s,]+\} from [\"']@playwright/test[\"'];?")
 BANNED = re.compile(r"\b(?:require|eval|Function|child_process|process|fs|fetch|XMLHttpRequest|WebSocket|exec|spawn|globalThis|evaluate|evaluateHandle|addInitScript|exposeFunction|exposeBinding|route|request)\b")
+# A code discover (--paths-only) may read the app's own API: request.get or request.head with the path written out ("/api/..."), and `request` in the test's fixtures. Nothing that sends
+# data or changes state (post, put, patch, delete, fetch, newContext): those stay refused, so such a flow becomes test.fixme. A rule, not a lock, like the rest of this check.
+READ_REQUEST = re.compile(r"\b(?:page\.)?request\.(?:get|head)\(\s*([\"'])/(?!/)")
+REQUEST_FIXTURE = re.compile(r"\{\s*(?:[A-Za-z]+\s*,\s*)*request(?:\s*,\s*[A-Za-z]+)*\s*\}")
 ORIGIN_RX = re.compile(r"(?:(?:https?|ssh|git)://(?:[^@/\s]+@)?|[^@/\s]+@)github\.com(?::[0-9]+)?[:/]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?", re.I)
 SPEC_MAX, MANIFEST_MAX = 60000, 600000
 TAG_RX = re.compile(r"@([A-Za-z][A-Za-z0-9]*-[0-9]+)\b")  # the tag a spec's title ends with: @<project key>-<case number>
@@ -223,6 +228,7 @@ def check_path(path, rules):
 
 
 def check_content(text, origin):
+    """None if the spec may be written, else why not. `origin` is the confirmed address, or None for a code discover, whose specs use paths only (the test repository's config has the address)."""
     if len(text) > SPEC_MAX:
         return f"is over {SPEC_MAX // 1000} kB"
     text = text.replace("\r\n", "\n")
@@ -234,10 +240,14 @@ def check_content(text, origin):
             return f"line {n}: the only import allowed is import {{ ... }} from \"@playwright/test\""
         if "${" in line:
             return f"line {n}: no ${{...}} placeholders: write the values out"
-        found = BANNED.search(line)
+        found = BANNED.search(REQUEST_FIXTURE.sub("{}", READ_REQUEST.sub(r"\1/", line)) if origin is None else line)
+        if found and found[0] == "request" and origin is None:
+            return f"line {n}: uses request in a way a code discover may not: only request.get(\"/path\") and request.head(\"/path\"), with the path written out"
         if found:
             return f"line {n}: uses {found[0]}, which a spec written by the agent may not"
     for m in re.finditer(r"([A-Za-z][A-Za-z0-9+.-]*)://([^/\s\"'`)?#]*)", text):
+        if origin is None:
+            return "names a full web address, and a spec of a code discover uses paths only (page.goto(\"/login\")): " + f"{m[1]}://{m[2]}"[:80]
         if f"{m[1]}://{m[2]}".lower() != origin.lower():
             return "names a web address other than the confirmed one: " + f"{m[1]}://{m[2]}"[:80]
     if re.search(r"\b(?:javascript|data|file|blob|vbscript|about):", text, re.I) or re.search(r"[\"'`]\s*//", text):
@@ -284,14 +294,18 @@ def cleanup(top, tmp):
     git(top, "worktree", "prune")
 
 
-def write(rid, confirmed, origin, specs_file):
+def write(rid, confirmed, origin, specs_file, paths_only=False):
     ctx = inspect()
     mode = lowest(ctx["ceiling"], confirmed)
     if mode == "off":
         raise Stop("you confirmed git mode off", off=True)
     top, rules = ctx["top"], ctx["rules"]
-    if not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?", origin):
-        raise Stop("--origin must be the confirmed address as scheme://host[:port], with no path")
+    if paths_only and origin:
+        raise Stop("give --origin (a discover) or --paths-only (a code discover), not both")
+    if paths_only:
+        origin = None
+    elif not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?", origin):
+        raise Stop("--origin must be the confirmed address as scheme://host[:port], with no path (a code discover gives --paths-only instead)")
     items = read_manifest(specs_file, rid, rules)
     taken = {p.lower() for p in git(top, "ls-tree", "-r", "-z", "--name-only", ctx["sha"]).stdout.split("\0") if p}
     have = tagged(top, ctx["sha"], rules["tests-dir"])
@@ -480,6 +494,7 @@ def main(argv):
     ap.add_argument("rid", nargs="?", default="")
     ap.add_argument("--confirmed", default="")
     ap.add_argument("--origin", default="")
+    ap.add_argument("--paths-only", action="store_true")  # a code discover: no address was confirmed, so every spec uses paths only
     ap.add_argument("--specs", default="")
     ap.add_argument("--project", default="")
     a = ap.parse_args(argv)
@@ -490,13 +505,13 @@ def main(argv):
         return 1
     PROJECT = a.project
     if a.action not in ACTIONS or (a.action in ("write", "push") and not re.fullmatch(r"[0-9]{1,9}", a.rid)):
-        print("Usage: spec_git.py check [--confirmed MODE] | spec_git.py write <request number> --confirmed MODE --origin ADDRESS --specs FILE | spec_git.py push <request number> --confirmed pr")
+        print("Usage: spec_git.py check [--confirmed MODE] | spec_git.py write <request number> --confirmed MODE (--origin ADDRESS | --paths-only) --specs FILE | spec_git.py push <request number> --confirmed pr")
         return 1
     if (a.confirmed and a.confirmed not in MODES) or (a.action in ("write", "push") and not a.confirmed):
         print("--confirmed must be off, local or pr, as the person answered in their own message (a request is never a confirmation)")
         return 1
     try:
-        write(a.rid, a.confirmed, a.origin, a.specs) if a.action == "write" else push(a.rid, a.confirmed) if a.action == "push" else check(a.confirmed)
+        write(a.rid, a.confirmed, a.origin, a.specs, a.paths_only) if a.action == "write" else push(a.rid, a.confirmed) if a.action == "push" else check(a.confirmed)
     except Stop as s:
         print(("mode: off\nreason: " if s.off else "") + s.reason)
         return 2 if s.off and a.action == "write" else 0 if s.off else 1
