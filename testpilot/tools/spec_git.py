@@ -170,13 +170,36 @@ def find_config():
     return ".testpilot"
 
 
+SOURCES = ("discover", "code")  # the folder under tests-dir: a discover's specs (--origin) and a code discover's (--paths-only) are kept apart
+
+
+def marked_test_repo():
+    """(request, {"repo": "owner/name", "base": ...}) from the marker of the request this folder took, when TestBench named the project's test repository; else (None, None)."""
+    try:
+        m = json.load(open(os.path.join(CONFIG, "active.json")))
+        t = m.get("testRepo")
+        if isinstance(t, dict) and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", str(t.get("repo", ""))) and isinstance(t.get("base"), str) and t["base"]:
+            return m.get("request"), {"repo": t["repo"], "base": t["base"]}
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    return None, None
+
+
 def inspect():
-    """Every practical check, in order. Returns what `check` and `write` need, or raises Stop(off=True) with the reason the git mode is off."""
+    """Every practical check, in order. Returns what `check` and `write` need, or raises Stop(off=True) with the reason the git mode is off.
+    The repository is the project's test repository that TestBench named for the taken request (its local clone from the profile's `repos`), or else the profile's repo and repoPath."""
     try:
         g = json.load(open(os.path.join(CONFIG, "testbench.json")))
         p = json.load(open(os.path.join(CONFIG, "projects", f"{PROJECT or g['activeProject']}.json")))
         mode, repo, path, base = p.get("gitMode", "off"), p.get("repo"), p.get("repoPath"), p.get("baseBranch", "main")
         token_var = p.get("pushTokenEnvVar", "")
+        _, named = marked_test_repo()
+        if named:
+            repos = p.get("repos") if isinstance(p.get("repos"), dict) else {}
+            repo, base = named["repo"], named["base"]
+            path = next((v for k, v in repos.items() if isinstance(k, str) and k.lower() == f"github.com/{repo}".lower()), None)
+            if not path:
+                raise Stop(f'the project\'s test repository is {repo}: add "repos": {{"github.com/{repo}": "<path to your clone>"}} to the project profile', off=True)
     except (OSError, ValueError, KeyError, AttributeError, TypeError) as e:
         raise Stop(f"The TestPilot configuration could not be read ({type(e).__name__}): {os.path.join(CONFIG, 'testbench.json')} and the profile it names")
     if mode not in MODES:
@@ -211,14 +234,14 @@ def inspect():
     return {"top": top, "sha": sha, "rules": rules, "ceiling": lowest(low), "capped": wants_pr, "pr_ok": pr_ok, "token_var": token_var, "repo_found": found}
 
 
-def check_path(path, rules):
+def check_path(path, rules, source="discover"):
     if not isinstance(path, str) or not PATH_RX.fullmatch(path):
         return "is not a plain relative path (letters, digits, . _ - and /)"
     if not path.startswith(rules["tests-dir"] + "/"):
         return "is outside the tests folder " + rules["tests-dir"]
     rest = path[len(rules["tests-dir"]) + 1:].split("/")
-    if len(rest) != 2 or not rest[1].endswith(".spec.ts"):
-        return "must be <tests folder>/<area>/<flow>.spec.ts"
+    if len(rest) != 3 or rest[0] != source or not rest[2].endswith(".spec.ts"):
+        return f"must be <tests folder>/{source}/<area>/<flow>.spec.ts (a {'code discover' if source == 'code' else 'discover'} writes under {source}/)"
     low = path.lower()
     if any(low == n or low.startswith(n + "/") for n in rules["never"]):
         return "is on the never-touch list"
@@ -302,6 +325,9 @@ def write(rid, confirmed, origin, specs_file, paths_only=False):
     top, rules = ctx["top"], ctx["rules"]
     if paths_only and origin:
         raise Stop("give --origin (a discover) or --paths-only (a code discover), not both")
+    marked, named = marked_test_repo()
+    if named and str(marked) != str(rid):
+        raise Stop(f"the taken request is {marked}, not {rid}: write the specs of the request you took")
     if paths_only:
         origin = None
     elif not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?", origin):
@@ -311,7 +337,7 @@ def write(rid, confirmed, origin, specs_file, paths_only=False):
     have = tagged(top, ctx["sha"], rules["tests-dir"])
     seen, lines = set(), 0
     for i in items:
-        bad = check_path(i["path"], rules)
+        bad = check_path(i["path"], rules, "code" if origin is None else "discover")
         if bad:
             raise Stop(f"refused, {str(i['path'])[:80]!r} {bad}")
         if i["path"].lower() in taken or i["path"].lower() in seen:
@@ -480,7 +506,7 @@ def check(confirmed):
     print(f"checkout: {ctx['top']}")
     if confirmed:
         print(f"mode: {lowest(ctx['ceiling'], confirmed)}")
-    print(f"tests-dir: {r['tests-dir']} (only new files, one <area>/<flow>.spec.ts each)")
+    print(f"tests-dir: {r['tests-dir']} (only new files: {r['tests-dir']}/discover/<area>/<flow>.spec.ts from a discover, {r['tests-dir']}/code/<area>/<flow>.spec.ts from a code discover)")
     print(f"branch: {r['prefix']}discover-<request number>")
     print(f"limits: {r['max-files']} files, {r['max-lines']} lines")
     have = sorted(tagged(ctx["top"], ctx["sha"], r["tests-dir"]), key=lambda t: (t.rsplit("-", 1)[0], int(t.rsplit("-", 1)[1])))

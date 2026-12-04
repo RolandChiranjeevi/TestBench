@@ -31,7 +31,7 @@ that would cover the whole repository.
 | `base` | The branch the agent branches from | required |
 | `mode-max` | The highest git mode you allow: `off`, `local` or `pr`. `pr` also pushes the branch and opens a pull request, and needs `protection-confirmed` below (section 9) | required |
 | `branch-prefix` | The agent's branch is `<prefix>discover-<request number>` | `testpilot/` |
-| `tests-dir` | Specs go to `<tests-dir>/<area>/<flow>.spec.ts`, as new files only | required |
+| `tests-dir` | Specs go to `<tests-dir>/discover/<area>/<flow>.spec.ts` (a discover) or `<tests-dir>/code/<area>/<flow>.spec.ts` (a code discover), as new files only | required |
 | `allowed-new-paths` | A list. New files may only be made under these folders, and `tests-dir` must lie inside one | required |
 | `never-touch` | A list of paths that are never written, on top of the built-in ones below | none |
 | `max-files` | Most spec files in one branch | `40` |
@@ -85,7 +85,7 @@ git log -1 --stat testpilot/discover-<n>
 git diff <base> testpilot/discover-<n>
 ```
 
-Look for: one commit on top of `origin/<base>` with only new `<area>/<flow>.spec.ts` files; titles that end with `@<projectKey>-<number>`; `test.fixme` where the agent had not seen what a step does; only your
+Look for: one commit on top of `origin/<base>` with only new `discover/<area>/<flow>.spec.ts` or `code/<area>/<flow>.spec.ts` files; titles that end with `@<projectKey>-<number>`; `test.fixme` where the agent had not seen what a step does; only your
 address; no secrets. The specs have **not been run**: run them yourself. To keep them, push the branch and open a pull request yourself, review it and merge it yourself. To drop them,
 `git branch -D testpilot/discover-<n>` (`-D`, because the branch is not merged).
 
@@ -120,7 +120,7 @@ Nothing is written if even one spec is refused. The agent corrects the refused s
 
 | The refusal says | Meaning |
 |---|---|
-| `is outside the tests folder`, `must be <tests folder>/<area>/<flow>.spec.ts`, `is not under allowed-new-paths` | The path does not fit your rules |
+| `is outside the tests folder`, `must be <tests folder>/discover/<area>/<flow>.spec.ts` (or `code/` for a code discover), `is not under allowed-new-paths` | The path does not fit your rules |
 | `is on the never-touch list` | The path is protected, by you or by the built-in list |
 | `already exists (only new files are written)` | A file of that name is already on the base branch, or twice in the set |
 | `is over max-lines` or `must hold 1 to` | The set is over your limits |

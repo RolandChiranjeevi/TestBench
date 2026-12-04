@@ -28,7 +28,7 @@ MODE_OFF = (
     "tests-dir must lie inside allowed-new-paths", "not a plain relative path", "must be a list like [e2e/]", "The TestPilot configuration could not be read", "gitMode in the project profile must be off, local or pr",
 )
 REFUSALS = (
-    "is outside the tests folder", "must be <tests folder>/<area>/<flow>.spec.ts", "is not under allowed-new-paths", "is on the never-touch list", "already exists (only new files are written)", "is over max-lines",
+    "is outside the tests folder", "must be <tests folder>/", "is not under allowed-new-paths", "is on the never-touch list", "already exists (only new files are written)", "is over max-lines",
     "must hold 1 to", "which a spec written by the agent may not", "names a web address other than the confirmed one", "holds a control, invisible or odd space character", "is not a Playwright spec",
     "would be written through a link", "git could not commit",
 )
